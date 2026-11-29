@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -9,44 +10,28 @@ Lena MiniMart | Receive Stock
 <div class="page-breadcrumb">
     <a href="{{ url_for('dashboard') }}">Dashboard</a>
     <span>/</span>
-
     <span>Purchasing</span>
     <span>/</span>
-
-    <a href="{{ url_for('purchases') }}">
-        Purchase Orders
-    </a>
+    <a href="{{ url_for('purchases') }}">Purchase Orders</a>
     <span>/</span>
-
-    <a href="{{ url_for(
-        'purchase_details',
-        purchase_id=purchase_order.id
-    ) }}">
+    <a href="{{ url_for('purchase_details', purchase_id=purchase_order.id) }}">
         #{{ purchase_order.order_number }}
     </a>
     <span>/</span>
-
     <strong>Receive Stock</strong>
 </div>
+
 
 <header class="dashboard-header">
 
     <div>
-        <h1>
-            Receive Stock
-        </h1>
-
-        <p>
-            Record stock received against a purchase order.
-        </p>
+        <h1>Receive Stock</h1>
+        <p>Record stock received against a purchase order.</p>
     </div>
 
     <a
-       href="{{ url_for(
-           'purchase_details',
-            purchase_id=purchase_order.id
-       )}}"
-       class="secondary-button"
+        href="{{ url_for('purchase_details', purchase_id=purchase_order.id) }}"
+        class="secondary-button"
     >
         ← Back to Purchase Order
     </a>
@@ -65,13 +50,8 @@ Lena MiniMart | Receive Stock
         </div>
 
         <div>
-
             <span>PURCHASE ORDER</span>
-
-            <h2>
-                {{ purchase_order.order_number }}
-            </h2>
-
+            <h2>{{ purchase_order.order_number }}</h2>
         </div>
 
     </div>
@@ -80,51 +60,27 @@ Lena MiniMart | Receive Stock
     <div class="supplier-information-grid">
 
         <div class="supplier-information-item">
-
             <span>🚚 Supplier</span>
-
-            <strong>
-                {{ purchase_order.supplier.name }}
-            </strong>
-
+            <strong>{{ purchase_order.supplier.name }}</strong>
         </div>
 
-
         <div class="supplier-information-item">
-
             <span>📅 Order Date</span>
-
             <strong>
-                {{ purchase_order.order_date.strftime(
-                    "%d %b %Y"
-                ) }}
+                {{ purchase_order.order_date.strftime("%d %b %Y") }}
             </strong>
-
         </div>
 
-
         <div class="supplier-information-item">
-
             <span>📊 Status</span>
-
-            <strong>
-                {{ purchase_order.status }}
-            </strong>
-
+            <strong>{{ purchase_order.status }}</strong>
         </div>
 
-
         <div class="supplier-information-item">
-
             <span>💰 Expected Total</span>
-
             <strong>
-                KSh
-                {{ "%.2f"|format(
-                    purchase_order.expected_total or 0
-                ) }}
+                KSh {{ "%.2f"|format(purchase_order.expected_total or 0) }}
             </strong>
-
         </div>
 
     </div>
@@ -138,9 +94,7 @@ Lena MiniMart | Receive Stock
 
     <div class="supplier-history-header">
 
-        <h2>
-            Delivery Information
-        </h2>
+        <h2>Delivery Information</h2>
 
         <p>
             Enter the details of the stock delivery.
@@ -153,9 +107,15 @@ Lena MiniMart | Receive Stock
         method="POST"
         class="receiving-form"
         enctype="multipart/form-data"
+        id="receiveStockForm"
     >
-     
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+        >
+
 
         <div class="supplier-information-grid">
 
@@ -233,14 +193,26 @@ Lena MiniMart | Receive Stock
                     value="{{ current_date }}"
                 >
 
+            </div>
+
+
+            <!-- INVOICE FILE -->
+
+            <div class="form-group">
+
+                <label for="invoice_file">
+                    Supplier Invoice
+                </label>
+
                 <input
                     type="file"
                     id="invoice_file"
                     name="invoice_file"
                     accept=".pdf,.jpg,.jpeg,.png"
                 >
+
                 <small>
-                    Upload the supplier invoice as PDF, JPG, JPEG or PNG.
+                    Upload PDF, JPG, JPEG or PNG.
                 </small>
 
             </div>
@@ -254,13 +226,11 @@ Lena MiniMart | Receive Stock
 
             <div class="supplier-history-header">
 
-                <h2>
-                    Stock Received
-                </h2>
+                <h2>Stock Received</h2>
 
                 <p>
-                    Enter the actual quantity received for
-                    each product.
+                    Confirm the actual quantity delivered for each product.
+                    Quantities must be entered in the product's stock unit.
                 </p>
 
             </div>
@@ -273,107 +243,195 @@ Lena MiniMart | Receive Stock
                     <thead>
 
                         <tr>
-
-                            <th>
-                                Product
-                            </th>
-
-                            <th>
-                                Ordered
-                            </th>
-
-                            <th>
-                                Already Received
-                            </th>
-
-                            <th>
-                                Remaining
-                            </th>
-
-                            <th>
-                                Quantity Received
-                            </th>
-
-                            <th>
-                                Buying Price
-                            </th>
-
+                            <th>Product / Feed</th>
+                            <th>Ordered</th>
+                            <th>Already Received</th>
+                            <th>Remaining</th>
+                            <th>Quantity Received Now</th>
+                            <th>Actual Buying Price</th>
                         </tr>
 
                     </thead>
 
-
                     <tbody>
-
                         {% for item in purchase_order.items %}
 
-                        {% set remaining =
-                            item.quantity_ordered -
-                            item.quantity_received
-                        %}
+                        {% set remaining = (item.quantity_ordered or 0) - (item.quantity_received or 0) %}
+                        {% set product_type = (item.product.product_type or '')|lower %}
+                        {% set is_container_product = product_type in ['feed', 'liquid'] %}
+                        {% set package_size = item.package_size or 0 %}
+                        {% set packages_remaining = (item.packages_ordered or 0) - (item.packages_received or 0) %}
 
                         <tr>
 
+                            <!-- PRODUCT DETAILS -->
                             <td>
+                                <strong>{{ item.product.name }}</strong>
+                                <br>
+                                <small>
+                                    {{ item.product.product_type|capitalize }}
+                                    · {{ item.product.stock_unit }}
+                                </small>
 
+                                {% if is_container_product and package_size > 0 %}
+                                    <br>
+                                    <small>
+                                        Package: {{ item.package_name or 'Package' }}
+                                        ({{ package_size|round(3) }} {{ item.product.stock_unit }})
+                                    </small>
+                                {% endif %}
+                            </td>
+
+                            <!-- ORDERED -->
+                            <td>
+                                {% if is_container_product %}
+                                    {{ item.packages_ordered or 0 }} packages
+                                    <br>
+                                    <small>
+                                        {{ "%.3f"|format(item.quantity_ordered or 0) }}
+                                        {{ item.product.stock_unit }}
+                                    </small>
+                                {% else %}
+                                    {{ "%.3f"|format(item.quantity_ordered or 0) }}
+                                    {{ item.product.stock_unit }}
+                                {% endif %}
+                            </td>
+
+                            <!-- ALREADY RECEIVED -->
+                            <td>
+                                {% if is_container_product %}
+                                    {{ item.packages_received or 0 }} packages
+                                    <br>
+                                    <small>
+                                        {{ "%.3f"|format(item.quantity_received or 0) }}
+                                        {{ item.product.stock_unit }}
+                                    </small>
+                                {% else %}
+                                    {{ "%.3f"|format(item.quantity_received or 0) }}
+                                    {{ item.product.stock_unit }}
+                                {% endif %}
+                            </td>
+
+                            <!-- REMAINING -->
+                            <td>
                                 <strong>
-                                    {{ item.product.name }}
+                                    {{ "%.3f"|format(remaining) }}
+                                    {{ item.product.stock_unit }}
                                 </strong>
 
+                                {% if is_container_product %}
+                                    <br>
+                                    <small>
+                                        {{ packages_remaining }} packages remaining
+                                    </small>
+                                {% endif %}
                             </td>
 
-
+                            <!-- QUANTITY RECEIVED NOW -->
                             <td>
-                                {{ item.quantity_ordered }}
+                                {% if is_container_product %}
+
+                                    <input
+                                        type="number"
+                                        name="packages_received_{{ item.id }}"
+                                        class="received-packages"
+                                        data-package-size="{{ package_size }}"
+                                        data-remaining="{{ remaining }}"
+                                        data-remaining-packages="{{ packages_remaining }}"
+                                        min="0"
+                                        max="{{ packages_remaining }}"
+                                        step="1"
+                                        value="0"
+                                        placeholder="Number of packages"
+                                        {% if remaining <= 0.000001 or package_size <= 0 or packages_remaining <= 0 %}
+                                            disabled
+                                        {% endif %}
+                                    >
+
+                                    <small>
+                                        Enter whole bags or jerricans.
+                                    </small>
+
+                                    <div class="receiving-conversion">
+                                        <small
+                                            class="conversion-result"
+                                            data-unit="{{ item.product.stock_unit }}">
+                                            Equivalent: 0 {{ item.product.stock_unit }}
+                                        </small>
+                                    </div>
+
+                                {% else %}
+
+                                    <input
+                                        type="number"
+                                        name="received_{{ item.id }}"
+                                        class="received-quantity"
+                                        data-remaining="{{ remaining }}"
+                                        data-unit="{{ item.product.stock_unit }}"
+                                        min="0"
+                                        max="{{ remaining }}"
+                                        step="0.000001"
+                                        value="0"
+                                        placeholder="0.000000"
+                                        {% if remaining <= 0.000001 %}disabled{% endif %}
+                                    >
+
+                                    <small>
+                                        Enter quantity in {{ item.product.stock_unit }}.
+                                    </small>
+
+                                {% endif %}
                             </td>
 
-
+                            <!-- ACTUAL BUYING PRICE -->
                             <td>
-                                {{ item.quantity_received }}
-                            </td>
-
-
-                            <td>
-                                {{ remaining }}
-                            </td>
-
-
-                            <td>
-
                                 <input
                                     type="number"
-                                    name="received_{{ item.id }}"
-                                    min="0"
-                                    max="{{ remaining }}"
-                                    value="0"
-                                    {% if remaining == 0 %}
-                                        disabled
-                                    {% endif %}
-                                >
-
-                            </td>
-
-
-                            <td>
-                                <input
-                                    type="number"
-                                    name="buying_price_{{ item.id }}"
+                                    name="actual_buying_price_{{ item.id }}"
+                                    class="actual-buying-price"
                                     min="0"
                                     step="0.01"
-                                    value="{{ '%.2f'|format(item.buying_price) }}"
+                                    value="{{ '%.2f'|format(item.buying_price or 0) }}"
                                     required
                                 >
+
+                                <small>
+                                    KSh per {{ item.product.stock_unit }}
+                                </small>
                             </td>
 
                         </tr>
 
-                        {% endfor %}
+                        {% else %}
 
-                    </tbody>
+                        <tr>
+                            <td colspan="6">
+                                No products were found in this purchase order.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+                </tbody>
+
 
                 </table>
 
             </div>
+
+        </div>
+
+
+        <!-- RECEIVING SUMMARY -->
+
+        <div class="purchase-order-total receiving-summary">
+
+            <span>
+                Estimated Value of Stock Being Received
+            </span>
+
+            <strong id="receivingTotal">
+                KSh 0.00
+            </strong>
 
         </div>
 
@@ -403,6 +461,7 @@ Lena MiniMart | Receive Stock
             <button
                 type="submit"
                 class="primary-button"
+                id="receiveStockButton"
             >
                 📥 Receive Stock
             </button>
@@ -412,5 +471,202 @@ Lena MiniMart | Receive Stock
     </form>
 
 </section>
+
+<script>
+function calculateReceivingTotal() {
+
+    let total = 0;
+
+    document.querySelectorAll(
+        ".receiving-products tbody tr"
+    ).forEach(row => {
+
+        const packageInput = row.querySelector(".received-packages");
+        const quantityInput = row.querySelector(".received-quantity");
+        const priceInput = row.querySelector(".actual-buying-price");
+
+        if (!priceInput) return;
+
+        let quantity = 0;
+
+        if (packageInput) {
+
+            const packages = parseFloat(packageInput.value) || 0;
+            const packageSize = parseFloat(packageInput.dataset.packageSize) || 0;
+
+            quantity = packages * packageSize;
+
+            const conversion = row.querySelector(".conversion-result");
+
+            if (conversion) {
+                const unit = conversion.dataset.unit || "units";
+
+                conversion.textContent =
+                    "Equivalent: " +
+                    quantity.toLocaleString("en-KE") +
+                    " " +
+                    unit;
+            }
+
+        } else if (quantityInput) {
+
+            quantity = parseFloat(quantityInput.value) || 0;
+
+        }
+
+        const price = parseFloat(priceInput.value) || 0;
+
+        total += quantity * price;
+
+    });
+
+    const totalElement = document.getElementById("receivingTotal");
+
+    if (totalElement) {
+        totalElement.textContent =
+            "KSh " + total.toLocaleString("en-KE", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+    }
+}
+
+function validateReceivedQuantities() {
+
+    let valid = true;
+
+    document.querySelectorAll(
+        ".received-quantity"
+    ).forEach(input => {
+
+        const quantity = parseFloat(input.value) || 0;
+        const remaining = parseFloat(input.dataset.remaining) || 0;
+
+        input.setCustomValidity("");
+
+        if (!Number.isFinite(quantity) || quantity < 0) {
+
+            input.setCustomValidity("Enter a valid quantity.");
+            valid = false;
+
+        } else if (quantity > remaining + 0.000001) {
+
+            input.setCustomValidity(
+                "Quantity cannot exceed the remaining order quantity."
+            );
+
+            valid = false;
+        }
+
+    });
+
+    document.querySelectorAll(
+        ".received-packages"
+    ).forEach(input => {
+
+        const packages = Number(input.value);
+
+        const remainingPackages =
+            parseFloat(input.dataset.remainingPackages) || 0;
+
+        const packageSize =
+            parseFloat(input.dataset.packageSize) || 0;
+
+        const remainingQuantity =
+            parseFloat(input.dataset.remaining) || 0;
+
+        input.setCustomValidity("");
+
+        if (
+            !Number.isFinite(packages) ||
+            packages < 0 ||
+            !Number.isInteger(packages)
+        ) {
+
+            input.setCustomValidity(
+                "Enter a valid whole number of packages."
+            );
+
+            valid = false;
+
+        } else if (packages > remainingPackages) {
+
+            input.setCustomValidity(
+                "Package count cannot exceed the remaining packages."
+            );
+
+            valid = false;
+
+        } else if (
+            packages * packageSize > remainingQuantity + 0.000001
+        ) {
+
+            input.setCustomValidity(
+                "These packages exceed the remaining stock quantity."
+            );
+
+            valid = false;
+        }
+
+    });
+
+    return valid;
+}
+
+document.querySelectorAll(
+    ".received-quantity, .received-packages, .actual-buying-price"
+).forEach(input => {
+
+    input.addEventListener("input", function () {
+
+        calculateReceivingTotal();
+        validateReceivedQuantities();
+
+    });
+
+});
+
+const receivingForm = document.getElementById("receiveStockForm");
+
+if (receivingForm) {
+
+    receivingForm.addEventListener("submit", function(event) {
+
+        if (!validateReceivedQuantities()) {
+
+            event.preventDefault();
+            this.reportValidity();
+            return;
+        }
+
+        let hasQuantity = false;
+
+        document.querySelectorAll(
+            ".received-quantity, .received-packages"
+        ).forEach(input => {
+
+            if ((parseFloat(input.value) || 0) > 0) {
+                hasQuantity = true;
+            }
+
+        });
+
+        if (!hasQuantity) {
+
+            event.preventDefault();
+
+            alert(
+                "Enter the quantity or package count received for at least one product."
+            );
+
+        }
+
+    });
+
+}
+
+calculateReceivingTotal();
+
+</script>
 
 {% endblock %}

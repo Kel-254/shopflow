@@ -1,516 +1,421 @@
 {% extends "base.html" %}
 
-
 {% block title %}
-Lena MiniMart | Dashboard
+{{ current_user.shop.name }} | Dashboard
 {% endblock %}
-
 
 {% block content %}
 
+<main class="lm-dashboard">
 
-<!-- TOP BAR -->
+    <!-- DASHBOARD HEADER -->
+    <header class="lm-dashboard-header">
 
-<header class="dashboard-header">
+        <div class="lm-dashboard-heading">
+            <span class="lm-section-eyebrow">BUSINESS OVERVIEW</span>
 
-    <div>
+            <h1>
+                <span id="lmGreeting">Welcome back,</span>
+                {{ current_user.owner_name.split()[0] }}
+            </h1>
 
-        <h1>
-            Dashboard
-        </h1>
-
-        <p>
-            Welcome back, {{ current_user.owner_name }}.
-        </p>
-
-    </div>
-
-
-    <div class="user-profile">
-
-        <div class="user-avatar">
-
-            {{ current_user.owner_name[0] | upper }}
-
+            <p>Here's your shop's overview for today.</p>
         </div>
 
-
-        <div>
-
-            <strong>
-                {{ current_user.owner_name }}
-            </strong>
-
-            <span>
-                {{ current_user.role | capitalize }}
-            </span>
-
-        </div>
-
-    </div>
-
-</header>
-
-
-<!-- SHOP INFORMATION -->
-
-<section class="shop-banner">
-
-    <div class="banner-content">
-
-        <span class="small-label">
-            CURRENT SHOP
-        </span>
-
-
-        <h2>
-            {{ current_user.shop.name }}
-        </h2>
-
-
-        <p>
-            {{ current_user.shop.address or "Shop location not provided" }}
-        </p>
-
-
-        <div class="banner-info">
-
-            <span>🛍️</span>
-
-            <span>
-                Shop Management System
-            </span>
-
-        </div>
-
-    </div>
-
-
-    <!-- 3D FLOATING SHOP -->
-
-    <div class="floating-shop">
-
-        <div class="shop-3d">
-
-            <div class="shop-roof"></div>
-
-
-            <div class="shop-building">
-
-                <div class="shop-sign">
-                    LENA
+        <div class="lm-dashboard-header-right">
+            <div class="lm-dashboard-date">
+                <span id="dashboard-date"></span>
+            </div>
+            <div class="lm-dashboard-user">
+                <div class="lm-user-avatar">
+                    {{ current_user.owner_name[0] | upper }}
                 </div>
 
-
-                <div class="shop-window">
-                    🛒
+                <div class="lm-user-details">
+                    <strong>{{ current_user.owner_name }}</strong>
+                    <span>{{ current_user.role | capitalize }}</span>
                 </div>
+            </div>
+        </div>
+    </header>
 
+    <!-- SHOP IDENTITY BANNER -->
+    <section class="lm-shop-banner">
 
-                <div class="shop-door"></div>
+        <div class="lm-shop-banner-content">
+            <span class="lm-shop-overline">
+                <span class="lm-banner-indicator"></span>
+                YOUR CURRENT SHOP
+            </span>
 
+            <h2>{{ current_user.shop.name }}</h2>
+
+            {% if current_user.shop.address %}
+                <p>{{ current_user.shop.address }}</p>
+            {% endif %}
+
+            <div class="lm-shop-banner-meta">
+                <span class="lm-shop-meta-icon">✦</span>
+                <span>Smart Shop Management</span>
+            </div>
+        </div>
+
+    <div class="lm-shop-illustration lm-analytics-art" aria-hidden="true">
+
+        <div class="lm-analytics-glow"></div>
+
+        <div class="lm-analytics-orbit lm-orbit-one"></div>
+        <div class="lm-analytics-orbit lm-orbit-two"></div>
+
+        <div class="lm-analytics-card lm-main-chart">
+            <div class="lm-chart-heading">
+                <span></span>
+                <span></span>
+                <span></span>
             </div>
 
+            <div class="lm-chart-content">
+                <div class="lm-chart-bars">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+
+            <div class="lm-chart-base"></div>
         </div>
 
+        <div class="lm-analytics-card lm-floating-card">
+            <div class="lm-floating-icon">↗</div>
+            <div class="lm-floating-lines">
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+        <div class="lm-analytics-card lm-small-card">
+            <div class="lm-small-card-icon">◆</div>
+            <div class="lm-small-card-line"></div>
+        </div>
 
-        <div class="floating-shadow"></div>
+        <div class="lm-analytics-particle lm-particle-one"></div>
+        <div class="lm-analytics-particle lm-particle-two"></div>
+        <div class="lm-analytics-particle lm-particle-three"></div>
+
+        <div class="lm-analytics-shadow"></div>
 
     </div>
 
-
-    <!-- SYSTEM STATUS -->
-
-    <div class="shop-status">
-
-        <span class="status-dot"></span>
-
-        <span>
+        <div class="lm-shop-active">
+            <span></span>
             System Active
-        </span>
-
-    </div>
-
-</section>
-
-
-<!-- 3D STAT CARDS -->
-
-<section class="stats-grid">
-
-
-    <!-- TODAY'S SALES -->
-
-    <div class="stat-card stat-sales">
-
-        <div class="stat-top">
-
-            <div class="stat-icon">
-                💰
-            </div>
-
-
-            <span class="stat-label">
-                TODAY
-            </span>
-
         </div>
 
-
-        <div class="stat-content">
-
-            <span>
-                Today's Sales
-            </span>
+    </section>
 
 
-            <h2>
-                KSh {{ "%.2f" | format(todays_revenue) }}
-            </h2>
+    <!-- BUSINESS SUMMARY -->
+    <section class="lm-dashboard-stats">
 
-
-            <div class="stat-progress">
-
-                <span style="width: 65%;"></span>
-
+        <article class="lm-stat-card lm-stat-revenue">
+            <div class="lm-stat-card-top">
+                <div class="lm-stat-icon">KSh</div>
+                <span class="lm-stat-period">TODAY</span>
             </div>
 
-
-            <small>
-                Sales revenue today
-            </small>
-
-        </div>
-
-    </div>
+            <div class="lm-stat-info">
+                <p>Today's Sales Revenue</p>
+                <h2>KSh {{ "%.2f" | format(todays_revenue) }}</h2>
+                <small>Revenue recorded today</small>
+            </div>
+        </article>
 
 
-    <!-- SALES COUNT -->
-
-    <div class="stat-card stat-orders">
-
-        <div class="stat-top">
-
-            <div class="stat-icon">
-                🛒
+        <article class="lm-stat-card lm-stat-transactions">
+            <div class="lm-stat-card-top">
+                <div class="lm-stat-icon">↗</div>
+                <span class="lm-stat-period">TODAY</span>
             </div>
 
-
-            <span class="stat-label">
-                SALES
-            </span>
-
-        </div>
-
-
-        <div class="stat-content">
-
-            <span>
-                Sales Today
-            </span>
+            <div class="lm-stat-info">
+                <p>Sales Transactions</p>
+                <h2>{{ sales_today }}</h2>
+                <small>Transactions recorded today</small>
+            </div>
+        </article>
 
 
-            <h2>
-                {{ sales_today }}
-            </h2>
-
-
-            <div class="stat-progress">
-
-                <span style="width: 45%;"></span>
-
+        <article class="lm-stat-card lm-stat-inventory">
+            <div class="lm-stat-card-top">
+                <div class="lm-stat-icon">▦</div>
+                <span class="lm-stat-period">INVENTORY</span>
             </div>
 
-
-            <small>
-                Transactions recorded
-            </small>
-
-        </div>
-
-    </div>
+            <div class="lm-stat-info">
+                <p>Total Products</p>
+                <h2>{{ total_products }}</h2>
+                <small>Products in your inventory</small>
+            </div>
+        </article>
 
 
-    <!-- PRODUCTS -->
-
-    <div class="stat-card stat-products">
-
-        <div class="stat-top">
-
-            <div class="stat-icon">
-                📦
+        <article class="lm-stat-card lm-stat-alert">
+            <div class="lm-stat-card-top">
+                <div class="lm-stat-icon">!</div>
+                <span class="lm-stat-period">ATTENTION</span>
             </div>
 
-
-            <span class="stat-label">
-                INVENTORY
-            </span>
-
-        </div>
-
-
-        <div class="stat-content">
-
-            <span>
-                Total Products
-            </span>
-
-
-            <h2>
-                {{ total_products }}
-            </h2>
-
-
-            <div class="stat-progress">
-
-                <span style="width: 75%;"></span>
-
+            <div class="lm-stat-info">
+                <p>Low Stock Products</p>
+                <h2>{{ low_stock }}</h2>
+                <small>Products that need attention</small>
             </div>
+        </article>
+
+    </section>
 
 
-            <small>
-                Products in inventory
-            </small>
+    <!-- RECENT SALES AND STOCK ALERTS -->
+    <section class="lm-dashboard-panels">
 
-        </div>
+        <!-- RECENT SALES -->
+        <article class="lm-dashboard-panel">
 
-    </div>
-
-
-    <!-- LOW STOCK -->
-
-    <div class="stat-card stat-warning">
-
-        <div class="stat-top">
-
-            <div class="stat-icon">
-                ⚠️
-            </div>
-
-
-            <span class="stat-label">
-                ALERT
-            </span>
-
-        </div>
-
-
-        <div class="stat-content">
-
-            <span>
-                Low Stock
-            </span>
-
-
-            <h2>
-                {{ low_stock }}
-            </h2>
-
-
-            <div class="stat-progress">
-
-                <span style="width: 20%;"></span>
-
-            </div>
-
-
-            <small>
-                Products need attention
-            </small>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- DASHBOARD GRID -->
-
-<section class="dashboard-grid">
-
-
-    <!-- RECENT SALES -->
-
-    <div class="dashboard-card">
-
-        <div class="card-header">
-
-            <div>
-
-                <h3>
-                    Recent Sales
-                </h3>
-
-                <p>
-                    Your latest transactions
-                </p>
-
-            </div>
-
-
-            <a href="{{ url_for('sales_history') }}">
-                View All
-            </a>
-
-        </div>
-
-
-        {% if recent_sales %}
-
-        <div class="recent-sales-list">
-
-            {% for sale in recent_sales %}
-
-            <div class="recent-sale-item">
-
-
-                <div class="recent-sale-icon">
-                    🛒
+            <div class="lm-panel-header">
+                <div>
+                    <span class="lm-panel-eyebrow">TRANSACTIONS</span>
+                    <h3>Recent Sales</h3>
+                    <p>Your latest recorded sales</p>
                 </div>
 
+                <a href="{{ url_for('sales_history') }}"
+                   class="lm-panel-link">
+                    View All <span>→</span>
+                </a>
+            </div>
 
-                <div class="recent-sale-info">
+            {% if recent_sales %}
 
-                    <strong>
-                        Sale #{{ "%05d" | format(sale.id) }}
-                    </strong>
+                <div class="lm-recent-sales-list">
 
-                    <span>
-                        {{ format_eat(sale.created_at) }}
-                    </span>
+                    {% for sale in recent_sales %}
+
+                        <div class="lm-recent-sale">
+
+                            <div class="lm-sale-icon">↗</div>
+
+                            <div class="lm-sale-details">
+                                <strong>
+                                    Sale #{{ "%05d" | format(sale.id) }}
+                                </strong>
+
+                                <span>
+                                    {{ format_eat(sale.created_at) }}
+                                </span>
+                            </div>
+
+                            <div class="lm-sale-amount">
+                                KSh {{ "%.2f" | format(sale.total_amount) }}
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
 
                 </div>
 
+            {% else %}
 
-                <div class="recent-sale-amount">
+                <div class="lm-empty-state">
+                    <div class="lm-empty-icon">🛒</div>
+                    <h4>No sales yet</h4>
+                    <p>Your recent transactions will appear here.</p>
+                </div>
 
-                    KSh {{ "%.2f" | format(sale.total_amount) }}
+            {% endif %}
+
+        </article>
+
+
+        <!-- STOCK ALERTS -->
+        <article class="lm-dashboard-panel lm-stock-panel">
+
+            <div class="lm-panel-header">
+                <div>
+                    <span class="lm-panel-eyebrow">INVENTORY HEALTH</span>
+                    <h3>Shop Stock Alerts</h3>
+                    <p>Products that need your attention</p>
+                </div>
+
+                <a href="{{ url_for('stock_operations') }}"
+                   class="lm-panel-link">
+                    Manage <span>→</span>
+                </a>
+            </div>
+
+
+            <div class="lm-stock-summary">
+
+                <div class="lm-stock-summary-item">
+                    <span class="lm-stock-summary-dot low"></span>
+                    <div>
+                        <span>Low Stock</span>
+                        <strong>{{ low_stock }}</strong>
+                    </div>
+                </div>
+
+                <div class="lm-stock-summary-item">
+                    <span class="lm-stock-summary-dot empty"></span>
+                    <div>
+                        <span>Out of Stock</span>
+                        <strong>{{ out_of_stock }}</strong>
+                    </div>
+                </div>
+
+            </div>
+
+
+            {% if low_stock_products or out_of_stock_products %}
+
+                <div class="lm-stock-alert-list">
+
+                    {% for product in low_stock_products %}
+
+                        <div class="lm-stock-alert-item">
+
+                            <div class="lm-stock-product-icon">📦</div>
+
+                            <div class="lm-stock-product-details">
+                                <strong>{{ product.name }}</strong>
+
+                                <span>
+                                    Shop: {{ "%g" | format(product.shop_quantity) }}
+                                    {{ product.stock_unit }}
+                                    · Storage: {{ "%g" | format(product.storage_quantity) }}
+                                    {{ product.stock_unit }}
+                                </span>
+                            </div>
+
+                            <span class="lm-stock-badge low">
+                                Low Stock
+                            </span>
+
+                        </div>
+
+                    {% endfor %}
+
+
+                    {% for product in out_of_stock_products %}
+
+                        <div class="lm-stock-alert-item">
+
+                            <div class="lm-stock-product-icon">⚠</div>
+
+                            <div class="lm-stock-product-details">
+                                <strong>{{ product.name }}</strong>
+
+                                <span>
+                                    Shop: Out of Stock
+                                    · Storage: {{ "%g" | format(product.storage_quantity) }}
+                                    {{ product.stock_unit }}
+                                </span>
+                            </div>
+
+                            <span class="lm-stock-badge empty">
+                                Depleted
+                            </span>
+
+                        </div>
+
+                    {% endfor %}
 
                 </div>
 
+            {% else %}
 
-            </div>
+                <div class="lm-empty-state lm-stock-empty">
+                    <div class="lm-empty-icon">✓</div>
+                    <h4>Shop stock is healthy</h4>
+                    <p>No products currently need restocking.</p>
+                </div>
 
-            {% endfor %}
+            {% endif %}
 
-        </div>
+        </article>
 
-
-        {% else %}
-
-        <div class="empty-state">
-
-            <div class="empty-icon">
-                🛒
-            </div>
+    </section>
 
 
-            <h4>
-                No sales yet
-            </h4>
+    <!-- STOCK OPERATIONS SHORTCUT -->
+    <section class="lm-stock-shortcut">
 
+        <div class="lm-stock-shortcut-content">
+            <span class="lm-section-eyebrow">INVENTORY MANAGEMENT</span>
+
+            <h2>Take control of your stock.</h2>
 
             <p>
-                Your recent sales will appear here.
+                Monitor stock balances, record physical counts
+                and transfer products between Storage and Shop.
             </p>
 
-        </div>
-
-        {% endif %}
-
-    </div>
-
-
-    <!-- LOW STOCK PRODUCTS -->
-
-    <div class="dashboard-card">
-
-        <div class="card-header">
-
-            <div>
-
-                <h3>
-                    Low Stock Products
-                </h3>
-
-                <p>
-                    Products that need restocking
-                </p>
-
-            </div>
-
-
-            <a href="{{ url_for('products') }}">
-                View All
+            <a href="{{ url_for('stock_operations') }}"
+               class="lm-stock-shortcut-button">
+                Open Stock Operations <span>→</span>
             </a>
-
         </div>
 
-
-        {% if low_stock > 0 %}
-
-        <div class="low-stock-dashboard-list">
-
-            {% for product in products if product.quantity <= product.low_stock_level %}
-
-            <div class="low-stock-dashboard-item">
-
-                <div class="low-stock-product-icon">
-                    📦
-                </div>
-
-
-                <div class="low-stock-product-info">
-
-                    <strong>
-                        {{ product.name }}
-                    </strong>
-
-                    <span>
-                        {{ product.quantity }} left
-                    </span>
-
-                </div>
-
-
-                <div class="low-stock-warning">
-                    Low Stock
-                </div>
-
-            </div>
-
-            {% endfor %}
-
+        <div class="lm-stock-shortcut-art" aria-hidden="true">
+            <div class="lm-stock-art-circle"></div>
+            <div class="lm-stock-art-icon">📦</div>
+            <span class="lm-stock-art-sparkle sparkle-one">✦</span>
+            <span class="lm-stock-art-sparkle sparkle-two">✧</span>
         </div>
 
+    </section>
 
-        {% else %}
+</main>
 
-        <div class="empty-state">
+<script>
+document.addEventListener("DOMContentLoaded", function () {
 
-            <div class="empty-icon">
-                📦
-            </div>
+    // Dynamic greeting
+    const greeting = document.getElementById("lmGreeting");
 
+    if (greeting) {
+        const hour = new Date().toLocaleString("en-US", {
+            hour: "numeric",
+            hour12: false,
+            timeZone: "Africa/Nairobi"
+        });
 
-            <h4>
-                No low-stock products
-            </h4>
+        const currentHour = parseInt(hour, 10);
 
+        if (currentHour < 12) {
+            greeting.textContent = "Good morning,";
+        } else if (currentHour < 17) {
+            greeting.textContent = "Good afternoon,";
+        } else {
+            greeting.textContent = "Good evening,";
+        }
+    }
 
-            <p>
-                Your stock alerts will appear here.
-            </p>
+    // Current date in Kenya
+    const dateElement = document.getElementById("dashboard-date");
 
-        </div>
+    if (dateElement) {
+        dateElement.textContent = new Intl.DateTimeFormat("en-GB", {
+            weekday: "long",
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+            timeZone: "Africa/Nairobi"
+        }).format(new Date());
+    }
 
-        {% endif %}
-
-    </div>
-
-
-</section>
-
+});
+</script>
 
 {% endblock %}

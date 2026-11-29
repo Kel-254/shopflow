@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -7,203 +8,306 @@ Lena MiniMart | Add Product
 {% block content %}
 
 <header class="dashboard-header">
-
     <div>
         <h1>Add Product</h1>
-
-        <p>
-            Add a new product to your inventory
-        </p>
+        <p>Add a new product to your inventory</p>
     </div>
 
     <div class="user-profile">
-
-        <strong>
-            {{ current_user.owner_name }}
-        </strong>
-
-        <span>
-            {{ current_user.role }}
-        </span>
-
+        <strong>{{ current_user.owner_name }}</strong>
+        <span>{{ current_user.role }}</span>
     </div>
-
 </header>
-
 
 <section class="dashboard-card product-form-card">
 
     <div class="card-header">
-
         <div>
-
             <h3>Product Information</h3>
-
-            <p>
-                Enter the details of the product below.
-            </p>
-
+            <p>Set up your product, stock and selling prices.</p>
         </div>
-
     </div>
-
 
     <form method="POST"
           action="{{ url_for('add_product') }}"
-          class="product-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          class="product-form"
+          id="addProductForm">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <!-- PRODUCT DETAILS -->
 
         <div class="form-row">
-
             <div class="form-group">
-
-                <label>
-                    Product Name
-                </label>
-
-                <input
-                    type="text"
-                    name="name"
-                    placeholder="e.g. Bread"
-                    required
-                >
-
+                <label for="name">Product Name</label>
+                <input type="text" id="name" name="name"
+                       placeholder="e.g. Dairy Meal" required>
             </div>
 
-
             <div class="form-group">
-
-                <label>
-                    Category
-                </label>
-
-                <input
-                    type="text"
-                    name="category"
-                    placeholder="e.g. Bakery"
-                >
-
+                <label for="category">Category</label>
+                <input type="text" id="category" name="category"
+                       placeholder="e.g. Animal Feeds" required>
             </div>
-
         </div>
-
-
-        <div class="form-row">
-
-            <div class="form-group">
-
-                <label>
-                    Buying Price (KSh)
-                </label>
-
-                <input
-                    type="number"
-                    name="buying_price"
-                    step="0.01"
-                    min="0"
-                    placeholder="e.g. 50"
-                    required
-                >
-
-            </div>
-
-
-            <div class="form-group">
-
-                <label>
-                    Selling Price (KSh)
-                </label>
-
-                <input
-                    type="number"
-                    name="selling_price"
-                    step="0.01"
-                    min="0"
-                    placeholder="e.g. 70"
-                    required
-                >
-
-            </div>
-
-        </div>
-
-
-        <div class="form-row">
-
-            <div class="form-group">
-
-                <label>
-                    Quantity
-                </label>
-
-                <div class="number-input-wrapper">
-
-                    <button type="button"
-                            class="number-minus"
-                            onclick="changeNumber(this, -1)">
-                             -
-                    </button>
-                    <input
-                         type="number"
-                         name="quantity"
-                         min="0"
-                         placeholder="e.g. 20"
-                         required
-                    >
-                    <button type="button"
-                            class="number-plus"
-                            onclick="changeNumber(this, 1)">
-                             +
-                    </button>
-
-                </div>
-
-
-            <div class="form-group">
-
-                <label>
-                    Low Stock Alert Level
-                </label>
-
-                <div class="number-input-wrapper">
-
-                    <button type="button"
-                            class="number-minus"
-                            onclick="changeNumber(this, -1)">
-                             -
-                    </button>
-                    <input
-                         type="number"
-                         name="low_stock_level"
-                         min="0"
-                         value="{{ current_user.shop.default_low_stock_level }}"
-                         required
-                    >
-                    <button type="button"
-                            class="number-plus"
-                            onclick="changeNumber(this, 1)">
-                             +
-                    </button>
-
-                </div>
-
-            </div>
-
 
         <div class="form-group">
+            <label for="product_type">Product Type</label>
+            <select id="product_type" name="product_type" required>
+                <option value="general">General Goods</option>
+                <option value="feed">Animal Feeds</option>
+                <option value="liquid">Liquids</option>
+            </select>
+        </div>
 
-            <label>
-                Supplier
-            </label>
+        <!-- FEED FIELDS -->
 
-            <input
-                type="text"
-                name="supplier"
-                placeholder="e.g. Brookside Distributors"
-            >
+        <div id="feed_fields" class="product-type-fields" hidden>
+            <h3>Animal Feed Measurement</h3>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="bag_size">Reference Bag Weight (kg)</label>
+                    <input type="number" id="bag_size" name="bag_size"
+                           min="0.001" step="0.001"
+                           placeholder="e.g. 50">
+                </div>
+
+                <div class="form-group">
+                    <label>Stock Measurement</label>
+                    <input type="text" value="Kilograms (kg)" readonly>
+                </div>
+            </div>
+
+            <p class="form-help">
+                Stock is recorded in kilograms. Add your available
+                selling sizes below, including complete bags.
+            </p>
+        </div>
+
+        <!-- LIQUID FIELDS -->
+
+        <div id="liquid_fields" class="product-type-fields" hidden>
+            <h3>Liquid Measurement</h3>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="can_size">Reference Can Capacity (litres)</label>
+                    <input type="number" id="can_size" name="can_size"
+                           min="0.001" step="0.001"
+                           placeholder="e.g. 5">
+                </div>
+
+                <div class="form-group">
+                    <label>Stock Measurement</label>
+                    <input type="text" value="Litres (L)" readonly>
+                </div>
+            </div>
+        </div>
+
+        <!-- GENERAL GOODS -->
+
+        <div id="general_fields" class="product-type-fields">
+            <h3>General Goods Measurement</h3>
+
+            <div class="form-group">
+                <label>Stock and Selling Measurement</label>
+                <input type="text" value="Pieces (pcs)" readonly>
+            </div>
+        </div>
+
+        <!-- PRODUCT PRICES -->
+
+        <h3>Product Prices</h3>
+
+        <p class="form-help">
+            Enter the current reference buying cost and standard selling
+            price. Actual delivery costs will be recorded separately
+            when receiving purchases.
+        </p>
+
+        <div class="form-row">
+
+            <div class="form-group">
+                <label id="buying_price_label" for="buying_price">
+                    Reference Buying Price (KSh per piece)
+                </label>
+
+                <input type="number" id="buying_price"
+                       name="buying_price"
+                       step="0.01" min="0"
+                       placeholder="e.g. 50" required>
+            </div>
+
+            <div class="form-group">
+                <label id="selling_price_label" for="selling_price">
+                    Standard Selling Price (KSh per piece)
+                </label>
+
+                <input type="number" id="selling_price"
+                       name="selling_price"
+                       step="0.01" min="0"
+                       placeholder="e.g. 70" required>
+            </div>
 
         </div>
 
+        <!-- SELLING OPTIONS -->
+
+        <section class="selling-options-section">
+
+            <h3>Additional Selling Sizes and Prices</h3>
+
+            <p class="form-help">
+                Add the different quantities customers can buy.
+                Each size has its own selling price.
+            </p>
+
+            <div id="sellingOptionsContainer"></div>
+
+            <button type="button"
+                    id="addSellingOption"
+                    class="secondary-button">
+                + Add Selling Size
+            </button>
+
+        </section>
+
+        <!-- PURCHASE PACKAGING SIZES -->
+
+        <section class="selling-options-section">
+
+            <h3>Purchase Packaging Sizes</h3>
+
+            <p class="form-help">
+                Enter the quantities in which suppliers deliver this product.
+                Package names will be generated automatically.
+            </p>
+
+            <div id="purchasePackagingContainer">
+
+                <div class="purchase-packaging-row">
+
+                    <div class="form-group">
+                        <label>
+                            Package Size (<span class="purchase-package-unit">piece</span>)
+                        </label>
+
+                        <input
+                            type="number"
+                            name="purchase_package_size[]"
+                            class="purchase-package-size"
+                            min="0.000001"
+                            step="0.000001"
+                            placeholder="e.g. 50"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label>Packages in Storage</label>
+
+                        <input
+                            type="number"
+                            name="purchase_storage_packages[]"
+                            class="purchase-storage-packages"
+                            min="0"
+                            step="1"
+                            value="0"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label>Packages in Shop</label>
+
+                        <input
+                            type="number"
+                            name="purchase_shop_packages[]"
+                            class="purchase-shop-packages"
+                            min="0"
+                            step="1"
+                            value="0"
+                        >
+                    </div>
+
+                    <button
+                        type="button"
+                        class="remove-option-button"
+                        onclick="removePurchasePackaging(this)"
+                    >
+                       Remove
+                    </button>
+
+                </div>
+
+            </div>
+
+            <button
+                type="button"
+                id="addPurchasePackaging"
+                class="secondary-button"
+            >
+                + Add Purchase Size
+            </button>
+
+        </section>
+
+        <!-- OPENING STOCK -->
+
+        <h3>Opening Stock</h3>
+
+        <p class="form-help">
+            Enter the physical package counts in the Purchase Packaging
+            section above. Stock quantities will be calculated automatically.
+        </p>
+
+        <div class="form-row">
+
+            <div class="form-group">
+                <label id="storage_quantity_label" for="storage_quantity">
+                    Calculated Storage Quantity
+                </label>
+
+                <input type="number"
+                       id="storage_quantity"
+                       name="storage_quantity"
+                       value="0"
+                       readonly>
+            </div>
+
+            <div class="form-group">
+                <label id="shop_quantity_label" for="shop_quantity">
+                    Calculated Shop Quantity
+                </label>
+
+                <input type="number"
+                       id="shop_quantity"
+                       name="shop_quantity"
+                       value="0"
+                       readonly>
+            </div>
+
+        </div>
+
+        <div class="form-group">
+            <label id="low_stock_label" for="low_stock_level">
+                Low Stock Alert Level
+            </label>
+
+            <input type="number" id="low_stock_level"
+                   name="low_stock_level"
+                   min="0" step="0.000001"
+                   value="{{ current_user.shop.default_low_stock_level }}"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label for="supplier">Supplier</label>
+            <input type="text" id="supplier" name="supplier"
+                   placeholder="e.g. Feed Distributors">
+        </div>
+
+        <!-- ACTIONS -->
 
         <div class="form-actions">
 
@@ -212,15 +316,462 @@ Lena MiniMart | Add Product
                 Cancel
             </a>
 
-            <button type="submit"
-                    class="primary-button">
+            <button type="submit" class="primary-button">
                 Save Product
             </button>
 
         </div>
 
     </form>
-
 </section>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const productType = document.getElementById("product_type");
+
+    const feedFields = document.getElementById("feed_fields");
+    const liquidFields = document.getElementById("liquid_fields");
+    const generalFields = document.getElementById("general_fields");
+
+    const bagSize = document.getElementById("bag_size");
+    const canSize = document.getElementById("can_size");
+
+    const buyingLabel = document.getElementById("buying_price_label");
+    const sellingLabel = document.getElementById("selling_price_label");
+
+    const storageLabel = document.getElementById("storage_quantity_label");
+    const shopLabel = document.getElementById("shop_quantity_label");
+    const lowStockLabel = document.getElementById("low_stock_label");
+
+    const optionsContainer =
+        document.getElementById("sellingOptionsContainer");
+
+    const addOptionButton =
+        document.getElementById("addSellingOption");
+
+    const packagingContainer =
+        document.getElementById("purchasePackagingContainer");
+
+    const addPackagingButton =
+        document.getElementById("addPurchasePackaging");
+
+    const form = document.getElementById("addProductForm");
+
+    let currentUnit = "piece";
+
+    // =========================================
+    // CALCULATE OPENING STOCK FROM PACKAGE COUNTS
+   // =========================================
+
+    function updateOpeningStockQuantities() {
+
+        let storageTotal = 0;
+        let shopTotal = 0;
+
+        document.querySelectorAll(".purchase-packaging-row")
+            .forEach(row => {
+
+                const size = Number(
+                    row.querySelector(".purchase-package-size").value
+                ) || 0;
+
+                const storagePackages = Number(
+                    row.querySelector(".purchase-storage-packages").value
+                ) || 0;
+
+                const shopPackages = Number(
+                    row.querySelector(".purchase-shop-packages").value
+                ) || 0;
+
+                storageTotal += size * storagePackages;
+                shopTotal += size * shopPackages;
+            });
+
+        document.getElementById("storage_quantity").value =
+            Number(storageTotal.toFixed(6));
+
+        document.getElementById("shop_quantity").value =
+            Number(shopTotal.toFixed(6));
+    }
+
+    function updateProductFields() {
+
+        const type = productType.value;
+
+        feedFields.hidden = type !== "feed";
+        liquidFields.hidden = type !== "liquid";
+        generalFields.hidden = type !== "general";
+
+        bagSize.required = type === "feed";
+        canSize.required = type === "liquid";
+
+        if (type === "feed") {
+            currentUnit = "kg";
+        } else if (type === "liquid") {
+            currentUnit = "litre";
+        } else {
+            currentUnit = "piece";
+        }
+
+        buyingLabel.textContent =
+            `Reference Buying Price (KSh per ${currentUnit})`;
+
+        sellingLabel.textContent =
+            `Standard Selling Price (KSh per ${currentUnit})`;
+
+        storageLabel.textContent =
+            `Quantity in Storage (${currentUnit})`;
+
+        shopLabel.textContent =
+            `Quantity in Shop (${currentUnit})`;
+
+        lowStockLabel.textContent =
+            `Low Stock Alert Level (${currentUnit})`;
+
+        updateOptionLabels();
+        updatePurchasePackagingUnit();
+    }
+
+    function updateOptionLabels() {
+
+        document.querySelectorAll(".selling-option-row")
+            .forEach(row => {
+
+                const quantityInput =
+                    row.querySelector(".option-quantity");
+
+                const quantityLabel =
+                    row.querySelector(".option-quantity-label");
+
+                const preview =
+                    row.querySelector(".option-preview");
+
+                if (!quantityInput || !quantityLabel || !preview) {
+                    return;
+                }
+
+                quantityLabel.textContent =
+                    `Stock Quantity (${currentUnit})`;
+
+                const quantity = Number(quantityInput.value);
+
+                if (Number.isFinite(quantity) && quantity > 0) {
+
+                    preview.textContent =
+                        `Deducts ${quantity} ${currentUnit} from stock`;
+
+                } else {
+
+                    preview.textContent = "";
+                }
+            });
+    }
+
+    function addSellingOption() {
+
+        const row = document.createElement("div");
+
+        row.className = "selling-option-row";
+
+        row.innerHTML = `
+            <div class="form-group">
+                <label>Selling Size Name</label>
+
+                <input
+                    type="text"
+                    name="option_label[]"
+                    placeholder="e.g. 50 kg"
+                    maxlength="50"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="option-quantity-label">
+                    Stock Quantity (${currentUnit})
+                </label>
+
+                <input
+                    type="number"
+                    class="option-quantity"
+                    name="option_quantity[]"
+                    min="0.000001"
+                    step="0.000001"
+                    placeholder="e.g. 50"
+                    required
+                >
+
+                <small class="option-preview"></small>
+            </div>
+
+            <div class="form-group">
+                <label>Selling Price (KSh)</label>
+
+                <input
+                    type="number"
+                    name="option_price[]"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 2850"
+                    required
+                >
+            </div>
+
+            <button
+                type="button"
+                class="remove-option-button"
+            >
+                Remove
+            </button>
+        `;
+
+        const quantityInput =
+            row.querySelector(".option-quantity");
+
+        quantityInput.addEventListener(
+            "input",
+            updateOptionLabels
+        );
+
+        row.querySelector(".remove-option-button")
+            .addEventListener("click", function () {
+                row.remove();
+            });
+
+        optionsContainer.appendChild(row);
+
+        updateOptionLabels();
+    }
+
+
+    // =========================================
+    // PURCHASE PACKAGING UNIT
+    // =========================================
+
+    function updatePurchasePackagingUnit() {
+
+        document.querySelectorAll(".purchase-package-unit")
+            .forEach(label => {
+                label.textContent = currentUnit;
+            });
+    }
+
+
+    // =========================================
+    // ADD PURCHASE PACKAGING SIZE
+    // =========================================
+
+    function addPurchasePackaging() {
+
+        const firstRow =
+            packagingContainer.querySelector(
+                ".purchase-packaging-row"
+            );
+
+        if (!firstRow) {
+            return;
+        }
+
+        const newRow = firstRow.cloneNode(true);
+
+        newRow.querySelector(".purchase-package-size").value = "";
+        newRow.querySelector(".purchase-storage-packages").value = "0";
+        newRow.querySelector(".purchase-shop-packages").value = "0";
+
+        packagingContainer.appendChild(newRow);
+
+        updatePurchasePackagingUnit();
+        updateOpeningStockQuantities();
+
+        updatePurchasePackagingUnit();
+    }
+    // =========================================
+    // REMOVE PURCHASE PACKAGING SIZE
+    // =========================================
+
+    function removePurchasePackaging(button) {
+
+        const rows =
+            packagingContainer.querySelectorAll(
+                ".purchase-packaging-row"
+            );
+
+        if (rows.length === 1) {
+
+            rows[0].querySelector(
+                ".purchase-package-size"
+            ).value = "";
+
+            rows[0].querySelector(
+                ".purchase-storage-packages"
+            ).value = "0";
+
+            rows[0].querySelector(
+                ".purchase-shop-packages"
+            ).value = "0";
+
+            updateOpeningStockQuantities();
+
+            return;
+        }
+
+        button.closest(".purchase-packaging-row").remove();
+
+        updateOpeningStockQuantities();
+     }
+
+
+    // Make the function available to the HTML button.
+    window.removePurchasePackaging = removePurchasePackaging;
+
+    // =========================================
+    // BUTTON EVENTS
+    // =========================================
+
+    addOptionButton.addEventListener(
+        "click",
+        addSellingOption
+    );
+
+    addPackagingButton.addEventListener(
+        "click",
+        addPurchasePackaging
+    );
+
+    productType.addEventListener(
+        "change",
+        updateProductFields
+    );
+
+    packagingContainer.addEventListener(
+        "input",
+        updateOpeningStockQuantities
+    );
+
+
+    // =========================================
+    // FORM VALIDATION
+    // =========================================
+
+    form.addEventListener("submit", function (event) {
+
+        // Validate selling measurements.
+
+        const labels = [
+            ...document.querySelectorAll(
+                'input[name="option_label[]"]'
+            )
+        ];
+
+        const quantities = [
+            ...document.querySelectorAll(
+                'input[name="option_quantity[]"]'
+            )
+        ];
+
+        const prices = [
+            ...document.querySelectorAll(
+                'input[name="option_price[]"]'
+            )
+        ];
+
+        const usedLabels = new Set();
+
+        for (let i = 0; i < labels.length; i++) {
+
+            const label = labels[i].value.trim().toLowerCase();
+            const quantity = Number(quantities[i].value);
+            const price = Number(prices[i].value);
+
+            if (
+                !label ||
+                !Number.isFinite(quantity) ||
+                quantity <= 0 ||
+                !Number.isFinite(price) ||
+                price < 0
+            ) {
+                event.preventDefault();
+
+                alert(
+                    "Please enter a valid selling size, stock quantity and price."
+                );
+
+                return;
+            }
+
+            if (usedLabels.has(label)) {
+
+                event.preventDefault();
+
+                alert(
+                    "Each selling size must have a unique name."
+                );
+
+                return;
+            }
+
+            usedLabels.add(label);
+        }
+
+
+        // Validate purchase packaging sizes.
+
+        const packagingSizes = [
+            ...document.querySelectorAll(
+                'input[name="purchase_package_size[]"]'
+            )
+        ];
+
+        const usedSizes = new Set();
+
+        for (const input of packagingSizes) {
+
+            const value = input.value.trim();
+
+            // Packaging sizes are optional.
+            if (!value) {
+                continue;
+            }
+
+            const size = Number(value);
+
+            if (!Number.isFinite(size) || size <= 0) {
+
+                event.preventDefault();
+
+                alert(
+                    "Purchase package sizes must be greater than zero."
+                );
+
+                return;
+            }
+
+            if (usedSizes.has(size)) {
+
+                event.preventDefault();
+
+                alert(
+                    "Each purchase package size should only be entered once."
+                );
+
+                return;
+            }
+
+            usedSizes.add(size);
+        }
+
+    });
+
+
+    // =========================================
+    // INITIALIZE
+    // =========================================
+
+    updateProductFields();
+
+    updateOpeningStockQuantities();
+
+});
+</script>
 
 {% endblock %}

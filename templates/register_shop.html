@@ -4,23 +4,51 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Lena MiniMart | Register Shop</title>
+    <title>Lena MiniMart | Create Shop Account</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
 </head>
 
-<body>
+<body class="auth-page register-page">
 
-    <div class="register-container">
+    <div class="auth-background">
+        <div class="auth-orb auth-orb-one"></div>
+        <div class="auth-orb auth-orb-two"></div>
+        <div class="auth-orb auth-orb-three"></div>
+        <div class="auth-ring auth-ring-one"></div>
+        <div class="auth-ring auth-ring-two"></div>
+    </div>
 
-        <div class="register-card">
+    <main class="auth-wrapper register-auth-wrapper">
 
-            <div class="brand">
-                <div class="brand-icon">LM</div>
+        <section class="auth-card register-auth-card">
 
-                <h1>LENA MINIMART</h1>
+            <div class="auth-top-label">
+                <span class="auth-status-dot"></span>
+                BUSINESS REGISTRATION
+            </div>
 
-                <p>Shop Management System</p>
+            <div class="auth-brand">
+                <div class="auth-brand-icon">
+                    LM
+                    <span class="auth-brand-shine"></span>
+                </div>
+
+                <h1>LENA <span>MINIMART</span></h1>
+                <p>SMART SHOP MANAGEMENT</p>
+            </div>
+
+            <div class="auth-divider">
+                <span></span>
+                <div></div>
+                <span></span>
+            </div>
+
+            <div class="auth-heading register-auth-heading">
+                <span class="auth-eyebrow">YOUR BUSINESS. YOUR FUTURE.</span>
+                <h2>Create Your <span>Shop.</span></h2>
+                <p>Set up your business account and take control of your shop.</p>
             </div>
 
             <!-- Registration feedback messages -->
@@ -36,148 +64,236 @@
                 {% endif %}
             {% endwith %}
 
-            <div class="form-heading">
-                <h2>Register Your Shop</h2>
-                <p>Set up your business account to get started.</p>
-            </div>
+            <form method="POST"
+                  action="{{ url_for('register_shop') }}"
+                  class="auth-form register-auth-form">
 
-            <form method="POST" action="{{ url_for('register_shop') }}">
                 <input type="hidden"
                        name="csrf_token"
                        value="{{ csrf_token() }}">
 
-                <div class="form-group">
-                    <label>Shop Name</label>
-                    <input
-                        type="text"
-                        name="shop_name"
-                        placeholder="e.g. Lena MiniMart"
-                        required
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label>Phone Number</label>
-                    <input
-                        type="tel"
-                        name="phone"
-                        placeholder="e.g. 0796456070"
-                        required
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label>Email Address</label>
-                    <input
-                        type="email"
-                        name="email"
-                        placeholder="shop@example.com"
-                        required
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label>Shop Address</label>
-                    <input
-                        type="text"
-                        name="address"
-                        placeholder="Enter shop location"
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label>Owner Name</label>
-                    <input type="text" name="owner_name" placeholder="Enter owner's full name" required>
-                </div>
-
-                <div class="form-group">
-                    <label>Username</label>
-                    <input type="text" name="username" placeholder="Choose a username" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="registerPassword">Password</label>
-                    <div class="password-wrapper">
-                        <input
-                            type="password"
-                            id="registerPassword"
-                            name="password"
-                            placeholder="Create a strong password"
-                            minlength="8"
-                            pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}"
-                            title="Use at least 8 characters, including an uppercase letter, a lowercase letter, and a special character."
-                            required
-                        >
-                        <button
-                            type="button"
-                            class="toggle-password"
-                            id="toggleRegisterPassword"
-                            aria-label="Show password"
-                            title="Show password"
-                        >👁</button>
+                <div class="register-section-heading">
+                    <span class="register-section-number">01</span>
+                    <div>
+                        <h3>Shop Information</h3>
+                        <p>Tell us about your business.</p>
                     </div>
-                    <small>
-                        Use at least 8 characters, including uppercase letter, lowercase, and a special character.
-                    </small>
-                    
                 </div>
 
-                <button type="submit">
-                    Create Shop
+                <div class="register-form-grid">
+
+                    <div class="auth-form-group">
+                        <label for="shop_name">Shop Name</label>
+                        <div class="auth-input-wrapper">
+                            <input
+                                type="text"
+                                id="shop_name"
+                                name="shop_name"
+                                placeholder="e.g. Lena MiniMart"
+                                value="{{ request.form.get('shop_name', '') }}"
+                                autocomplete="organization"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="auth-form-group">
+                        <label for="phone">Phone Number</label>
+                        <div class="auth-input-wrapper">
+                            <input
+                                type="tel"
+                                id="phone"
+                                name="phone"
+                                placeholder="e.g. 0796456070"
+                                value="{{ request.form.get('phone', '') }}"
+                                autocomplete="tel"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="auth-form-group">
+                        <label for="email">Email Address</label>
+                        <div class="auth-input-wrapper">
+                            <input
+                                type="email"
+                                id="email"
+                                name="email"
+                                placeholder="shop@example.com"
+                                value="{{ request.form.get('email', '') }}"
+                                autocomplete="email"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="auth-form-group">
+                        <label for="address">
+                            Shop Address
+                            <span class="optional-label">Optional</span>
+                        </label>
+                        <div class="auth-input-wrapper">
+                            <input
+                                type="text"
+                                id="address"
+                                name="address"
+                                placeholder="Enter shop location"
+                                value="{{ request.form.get('address', '') }}"
+                                autocomplete="street-address"
+                            >
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="register-section-heading register-owner-heading">
+                    <span class="register-section-number">02</span>
+                    <div>
+                        <h3>Owner Account</h3>
+                        <p>Create your personal login credentials.</p>
+                    </div>
+                </div>
+
+                <div class="register-form-grid">
+
+                    <div class="auth-form-group">
+                        <label for="owner_name">Owner Name</label>
+                        <div class="auth-input-wrapper">
+                            <input
+                                type="text"
+                                id="owner_name"
+                                name="owner_name"
+                                placeholder="Enter your full name"
+                                value="{{ request.form.get('owner_name', '') }}"
+                                autocomplete="name"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="auth-form-group">
+                        <label for="username">Username</label>
+                        <div class="auth-input-wrapper">
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                placeholder="Choose a username"
+                                value="{{ request.form.get('username', '') }}"
+                                autocomplete="username"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="auth-form-group register-password-group">
+                        <label for="registerPassword">Password</label>
+
+                        <div class="auth-input-wrapper password-wrapper">
+                            <input
+                                type="password"
+                                id="registerPassword"
+                                name="password"
+                                placeholder="Create a strong password"
+                                minlength="8"
+                                pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}"
+                                title="Use at least 8 characters, including an uppercase letter, a lowercase letter, and a special character."
+                                autocomplete="new-password"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="auth-password-toggle"
+                                id="toggleRegisterPassword"
+                                aria-label="Show password"
+                                title="Show password"
+                            >👁</button>
+                        </div>
+
+                        <small class="register-password-hint">
+                            At least 8 characters, with uppercase, lowercase
+                            and a special character.
+                        </small>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="auth-submit-button register-submit">
+                    <span>Create My Shop Account</span>
+                    <span class="auth-submit-arrow">→</span>
                 </button>
 
             </form>
 
-            <div class="login-link">
-                Already have an account?
-                <a href="{{ url_for('login') }}">Login</a>
+            <div class="auth-register-link">
+                <span>Already have an account?</span>
+                <a href="{{ url_for('login') }}">Sign In →</a>
             </div>
 
-        </div>
+            <div class="auth-footer">
+                <span>SECURE</span>
+                <span>•</span>
+                <span>SIMPLE</span>
+                <span>•</span>
+                <span>SMART</span>
+            </div>
 
-    </div>
+        </section>
+
+        <p class="auth-copyright">
+            © 2026 Lena MiniMart. All rights reserved.
+        </p>
+
+    </main>
+
     <script>
-document.addEventListener("DOMContentLoaded", function () {
+    document.addEventListener("DOMContentLoaded", function () {
 
-    // Automatically fade out registration messages
-    const messages = document.querySelectorAll(".register-message");
+        // Automatically fade out registration messages
+        const messages = document.querySelectorAll(".register-message");
 
-    messages.forEach(function (message) {
-        setTimeout(function () {
-            message.style.transition = "opacity 0.5s ease";
-            message.style.opacity = "0";
-
+        messages.forEach(function (message) {
             setTimeout(function () {
-                message.remove();
-            }, 500);
-        }, 4000);
-    });
+                message.classList.add("is-hiding");
 
-    // Show or hide the registration password
-    const passwordInput = document.getElementById("registerPassword");
-    const toggleButton = document.getElementById("toggleRegisterPassword");
+                setTimeout(function () {
+                    message.remove();
+                }, 500);
 
-    if (passwordInput && toggleButton) {
-        toggleButton.addEventListener("click", function () {
-            const isHidden = passwordInput.type === "password";
-
-            passwordInput.type = isHidden ? "text" : "password";
-            toggleButton.textContent = isHidden ? "🙈" : "👁";
-
-            toggleButton.setAttribute(
-                "aria-label",
-                isHidden ? "Hide password" : "Show password"
-            );
-
-            toggleButton.setAttribute(
-                "title",
-                isHidden ? "Hide password" : "Show password"
-            );
+            }, 4000);
         });
-    }
 
-});
-</script>
+        // Show or hide registration password
+        const passwordInput =
+            document.getElementById("registerPassword");
+
+        const toggleButton =
+            document.getElementById("toggleRegisterPassword");
+
+        if (passwordInput && toggleButton) {
+            toggleButton.addEventListener("click", function () {
+
+                const isHidden = passwordInput.type === "password";
+
+                passwordInput.type = isHidden ? "text" : "password";
+
+                toggleButton.textContent = isHidden ? "🙈" : "👁";
+
+                toggleButton.setAttribute(
+                    "aria-label",
+                    isHidden ? "Hide password" : "Show password"
+                );
+
+                toggleButton.setAttribute(
+                    "title",
+                    isHidden ? "Hide password" : "Show password"
+                );
+            });
+        }
+
+    });
+    </script>
 
 </body>
 </html>

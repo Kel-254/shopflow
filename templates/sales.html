@@ -1,184 +1,85 @@
-{% extends "base.html" %}
 
+{% extends "base.html" %}
 
 {% block title %}
 Lena MiniMart | Sales
 {% endblock %}
 
-
 {% block content %}
 
-
-<!-- HEADER -->
-
 <header class="dashboard-header">
-
     <div>
-
-        <h1>
-            Sales
-        </h1>
-
-        <p>
-            Record and manage your shop sales
-        </p>
-
+        <h1>Sales</h1>
+        <p>Record and manage your shop sales</p>
     </div>
-
 
     <div class="user-profile">
-
         <div class="user-avatar">
-
             {{ current_user.owner_name[0]|upper }}
-
         </div>
-
-
         <div>
-
-            <strong>
-                {{ current_user.owner_name }}
-            </strong>
-
-            <span>
-                {{ current_user.role|capitalize }}
-            </span>
-
+            <strong>{{ current_user.owner_name }}</strong>
+            <span>{{ current_user.role|capitalize }}</span>
         </div>
-
     </div>
-
 </header>
 
-
-<!-- SHOP BANNER -->
-
 <section class="shop-banner">
-
     <div>
-
-        <span>
-            Current Shop
-        </span>
-
-
-        <h2>
-            {{ current_user.shop.name }}
-        </h2>
-
-
-        <p>
-            {{ current_user.shop.address }}
-        </p>
-
+        <span>Current Shop</span>
+        <h2>{{ current_user.shop.name }}</h2>
+        <p>{{ current_user.shop.address }}</p>
     </div>
 
-
-    <div class="shop-banner-icon">
-
-        🛒
-
-    </div>
-
+    <div class="shop-banner-icon">🛒</div>
 </section>
 
-
-<!-- SALES AREA -->
-
 <section class="sales-container">
-
     <div class="dashboard-card sales-card">
 
-
-        <!-- CARD HEADER -->
-
         <div class="card-header">
-
             <div>
-
-                <h2>
-                    New Sale
-                </h2>
-
-                <p>
-                    Select products and record a sale
-                </p>
-
+                <h2>New Sale</h2>
+                <p>Select a product, selling size and quantity</p>
             </div>
-
         </div>
 
-
-        <!-- PRODUCT SEARCH -->
-
         <div class="sales-search">
-
-            <label for="product-search">
-                Search Product
-            </label>
-
-
+            <label for="product-search">Search Product</label>
             <input
                 type="text"
                 id="product-search"
                 placeholder="Search product name..."
+                autocomplete="off"
             >
-
         </div>
-
-
-        <!-- SALE FORM -->
 
         <div class="sale-form">
 
-
-            <!-- PRODUCT -->
-
             <div class="form-group">
+                <label for="product">Product</label>
 
-                <label for="product">
-                    Product
-                </label>
-
-
-                <select
-                    id="product"
-                    name="product_id"
-                >
-
-                    <option value="">
-                        Select a product
-                    </option>
-
+                <select id="product" name="product_id">
+                    <option value="">Select a product</option>
 
                     {% for product in products %}
-
-                        <option
-                            value="{{ product.id }}"
-                            data-price="{{ product.selling_price }}"
-                            data-stock="{{ product.quantity }}"
-                        >
-
-                            {{ product.name }}
-
-                        </option>
-
+                    <option value="{{ product.id }}">
+                        {{ product.name }}
+                    </option>
                     {% endfor %}
-
                 </select>
-
             </div>
 
+            <div class="form-group">
+                <label for="selling-option">Selling Size / Unit</label>
 
-            <!-- SELLING PRICE -->
+                <select id="selling-option" disabled>
+                    <option value="">Select a product first</option>
+                </select>
+            </div>
 
             <div class="form-group">
-
-                <label for="selling-price">
-                    Selling Price
-                </label>
-
+                <label for="selling-price">Selling Price (KSh)</label>
 
                 <input
                     type="number"
@@ -186,68 +87,40 @@ Lena MiniMart | Sales
                     readonly
                     placeholder="0.00"
                 >
-
             </div>
 
-
-            <!-- AVAILABLE QUANTITY -->
-
             <div class="form-group">
-
                 <label for="available-quantity">
-                    Available Quantity
+                    Available Quantity (Selected Unit)
                 </label>
 
-
                 <input
-                    type="number"
+                    type="text"
                     id="available-quantity"
                     readonly
                     placeholder="0"
                 >
-
             </div>
 
-
-            <!-- QUANTITY SOLD -->
-
             <div class="form-group">
-
-                <label for="quantity-sold">
-                    Quantity Sold
-                </label>
-
+                <label for="quantity-sold">Quantity Sold</label>
 
                 <input
                     type="number"
                     id="quantity-sold"
-                    min="1"
+                    min="0.001"
+                    step="any"
                     placeholder="Enter quantity"
+                    disabled
                 >
-
             </div>
 
-
         </div>
-
-
-        <!-- TOTAL -->
 
         <div class="sale-total">
-
-            <span>
-                Total Sale
-            </span>
-
-
-            <strong>
-                KSh 0.00
-            </strong>
-
+            <span>Total Sale</span>
+            <strong>KSh 0.00</strong>
         </div>
-
-
-        <!-- COMPLETE SALE -->
 
         <div class="sale-actions">
 
@@ -255,15 +128,19 @@ Lena MiniMart | Sales
                 action="{{ url_for('complete_sale') }}"
                 method="POST"
                 id="complete-sale-form"
-            >   
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
                 <input
                     type="hidden"
                     name="product_id"
                     id="sale-product-id"
                 >
-
 
                 <input
                     type="hidden"
@@ -271,8 +148,22 @@ Lena MiniMart | Sales
                     id="sale-quantity"
                 >
 
-                
-                <label for="payment_method" class="payment-method-label">
+                <input
+                    type="hidden"
+                    name="selling_option_id"
+                    id="sale-selling-option-id"
+                >
+
+                <input
+                    type="hidden"
+                    name="unit_code"
+                    id="sale-unit-code"
+                >
+
+                <label
+                    for="payment_method"
+                    class="payment-method-label"
+                >
                     Payment Method
                 </label>
 
@@ -282,33 +173,25 @@ Lena MiniMart | Sales
                     class="payment-method-select"
                     required
                 >
-                   <option value="Cash" selected>Cash</option>
-                   <option value="M-Pesa">M-Pesa</option>
-                   <option value="Bank">Bank</option>
+                    <option value="Cash" selected>Cash</option>
+                    <option value="M-Pesa">M-Pesa</option>
+                    <option value="Bank">Bank</option>
                 </select>
-
-
 
                 <button
                     type="submit"
                     class="primary-button"
                     id="complete-sale-button"
+                    disabled
                 >
-
                     Complete Sale
-
                 </button>
 
             </form>
-
         </div>
 
-
     </div>
-
 </section>
-
-<!-- PAYMENT LOADING OVERLAY -->
 
 <div
     id="payment-loading-overlay"
@@ -364,289 +247,539 @@ Lena MiniMart | Sales
     </div>
 </div>
 
-
-<!-- SALES JAVASCRIPT -->
-
 <script>
+document.addEventListener("DOMContentLoaded", function () {
 
-    const productSelect =
-        document.getElementById("product");
+    const productSelect = document.getElementById("product");
+    const productSearch = document.getElementById("product-search");
+    const sellingOptionSelect = document.getElementById("selling-option");
+    const sellingPrice = document.getElementById("selling-price");
+    const availableQuantity = document.getElementById("available-quantity");
+    const quantitySold = document.getElementById("quantity-sold");
+    const totalSale = document.querySelector(".sale-total strong");
 
+    const saleProductId = document.getElementById("sale-product-id");
+    const saleQuantity = document.getElementById("sale-quantity");
+    const saleSellingOptionId = document.getElementById(
+        "sale-selling-option-id"
+    );
+    const saleUnitCode = document.getElementById("sale-unit-code");
 
-    const sellingPrice =
-        document.getElementById("selling-price");
+    const saleForm = document.getElementById("complete-sale-form");
+    const saleButton = document.getElementById("complete-sale-button");
 
+    const loadingOverlay = document.getElementById(
+        "payment-loading-overlay"
+    );
 
-    const availableQuantity =
-        document.getElementById("available-quantity");
+    const loadingTitle = document.getElementById(
+        "payment-loading-title"
+    );
 
+    const loadingMessage = document.getElementById(
+        "payment-loading-message"
+    );
 
-    const quantitySold =
-        document.getElementById("quantity-sold");
+    const loadingAmount = document.getElementById(
+        "loading-payment-amount"
+    );
 
+    const loadingMethod = document.getElementById(
+        "loading-payment-method"
+    );
 
-    const totalSale =
-        document.querySelector(".sale-total strong");
-
-
-    const saleProductId =
-        document.getElementById("sale-product-id");
-
-
-    const saleQuantity =
-        document.getElementById("sale-quantity");
-
+    let saleSubmissionStarted = false;
+    let currentProduct = null;
+    let currentSellingOption = null;
 
     /*
-        PRODUCT SELECTION
+       PRODUCT DATA
+
+       Configured selling options are loaded from the database.
+       Standard units are generated according to product type.
+    */
+
+    const productData = {
+
+        {% for product in products %}
+        {% set storage_packages = product.container_stocks
+            |selectattr('location', 'equalto', 'storage')
+            |list %}
+
+        {{ product.id }}: {
+
+            id: {{ product.id }},
+
+            name: {{ product.name|tojson }},
+
+            productType: {{ (product.product_type or "general")|lower|tojson }},
+
+            stockUnit: {{ (product.stock_unit or "piece")|lower|tojson }},
+
+            storage: {{ product.storage_quantity|float }},
+
+            shop: {{ product.shop_quantity|float }},
+
+            basePrice: {{ product.selling_price|float }},
+
+            storagePackages: [
+                {% for package in storage_packages %}
+                {
+                    size: {{ package.container_size|float }},
+                    quantity: {{ package.quantity|int }},
+                    name: {{ package.container_name|tojson }}
+                }{% if not loop.last %},{% endif %}
+                {% endfor %}
+            ],
+
+            options: [
+
+                {% if product.stock_unit|lower == "kg" %}
+                {
+                    id: "",
+                    label: "Kilogram (kg)",
+                    unitCode: "base",
+                    conversion: 1,
+                    price: {{ product.selling_price|float }},
+                    isBag: false
+                },
+                {% endif %}
+
+                {% if product.product_type|lower == "feed" and product.stock_unit|lower == "kg" %}
+                {
+                   id: "",
+                   label: "Gram (g)",
+                   unitCode: "subunit",
+                   conversion: 0.001,
+                   price: {{ (product.selling_price * 0.001)|float }},
+                   isBag: false
+                },
+                {% elif product.stock_unit|lower not in ["kg", "litre", "liter"] %}
+                {
+                    id: "",
+                    label: {{ product.stock_unit|tojson }},
+                    unitCode: "base",
+                    conversion: 1,
+                    price: {{ product.selling_price|float }},
+                    isBag: false
+                },
+                {% endif %}
+
+                {% for option in product.selling_options if option.is_active %}
+                {
+                    id: {{ option.id }},
+                    label: {{ option.unit_label|tojson }},
+                    unitCode: "configured",
+                    conversion: {{ option.stock_quantity|float }},
+                    price: {{ option.selling_price|float }},
+                    isBag: {{ (product.product_type|lower == "feed" and "bag" in option.unit_label|lower)|tojson }}
+                }{% if not loop.last %},{% endif %}
+                {% endfor %}
+
+            ]
+
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+
+    };
+
+    function getAvailableQuantity(product, option) {
+
+         // Whole bags come directly from Storage.
+        if (option.isBag) {
+
+            const packageStock = product.storagePackages.find(
+                packageItem =>
+                    Math.abs(packageItem.size - option.conversion) < 0.000001
+            );
+
+            return packageStock ? packageStock.quantity : 0;
+        }
+
+        // Smaller measurements come from Shop.
+        return product.shop / option.conversion;
+    }
+
+    function getStockLocation(option) {
+
+        return option.isBag ? "Storage" : "Shop";
+    }
+
+    function formatMoney(value) {
+        return "KSh " + value.toLocaleString("en-KE", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+
+    function resetSaleDetails() {
+
+        currentSellingOption = null;
+
+        sellingOptionSelect.innerHTML =
+            '<option value="">Select selling size</option>';
+
+        sellingOptionSelect.disabled = true;
+
+        sellingPrice.value = "";
+        availableQuantity.value = "";
+        quantitySold.value = "";
+
+        quantitySold.disabled = true;
+
+        saleProductId.value = "";
+        saleQuantity.value = "";
+        saleSellingOptionId.value = "";
+        saleUnitCode.value = "";
+
+        saleButton.disabled = true;
+
+        totalSale.textContent = "KSh 0.00";
+    }
+
+    function updateTotal() {
+
+        if (!currentProduct || !currentSellingOption) {
+            totalSale.textContent = "KSh 0.00";
+            saleQuantity.value = "";
+            return;
+        }
+
+        const quantity = Number(quantitySold.value);
+
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+            totalSale.textContent = "KSh 0.00";
+            saleQuantity.value = "";
+            return;
+        }
+
+        const total = currentSellingOption.price * quantity;
+
+        totalSale.textContent = formatMoney(total);
+
+        saleQuantity.value = quantity.toString();
+
+        const available = getAvailableQuantity(
+            currentProduct,
+            currentSellingOption
+        );
+        const requiresWholeQuantity =
+            currentSellingOption.isBag ||
+            currentProduct.productType === "liquid";
+
+        saleButton.disabled =
+            quantity > available + 1e-9 ||
+            (requiresWholeQuantity && !Number.isInteger(quantity));
+    }
+
+    /*
+       PRODUCT SELECTION
     */
 
     productSelect.addEventListener("change", function () {
 
-        const selectedOption =
-            productSelect.options[
-                productSelect.selectedIndex
-            ];
+        resetSaleDetails();
 
+        const productId = productSelect.value;
 
-        if (!selectedOption.value) {
-
-            sellingPrice.value = "";
-
-            availableQuantity.value = "";
-
-            quantitySold.value = "";
-
-            saleProductId.value = "";
-
-            saleQuantity.value = "";
-
-            totalSale.textContent =
-                "KSh 0.00";
-
+        if (!productId) {
+            currentProduct = null;
             return;
         }
 
+        currentProduct = productData[productId];
 
-        const price =
-            selectedOption.dataset.price;
+        if (!currentProduct) {
+            alert("Product information could not be loaded.");
+            return;
+        }
 
+        saleProductId.value = productId;
 
-        const stock =
-            selectedOption.dataset.stock;
+        currentProduct.options.forEach(function (option, index) {
 
+            const element = document.createElement("option");
 
-        sellingPrice.value =
-            price;
+            element.value = index;
 
+            element.textContent =
+                option.label + " — " + formatMoney(option.price);
 
-        availableQuantity.value =
-            stock;
+            sellingOptionSelect.appendChild(element);
 
+        });
 
-        quantitySold.value =
-            "";
-
-
-        saleProductId.value =
-            selectedOption.value;
-
-
-        saleQuantity.value =
-            "";
-
-
-        totalSale.textContent =
-            "KSh 0.00";
+        sellingOptionSelect.disabled = false;
 
     });
 
 
     /*
-        CALCULATE TOTAL SALE
+       SELLING SIZE SELECTION
     */
 
-    quantitySold.addEventListener("input", function () {
+    sellingOptionSelect.addEventListener("change", function () {
 
-        const price =
-            parseFloat(
-                sellingPrice.value
-            ) || 0;
+        quantitySold.value = "";
+        saleQuantity.value = "";
 
+        saleSellingOptionId.value = "";
+        saleUnitCode.value = "";
 
-        const quantity =
-            parseInt(
-                quantitySold.value
-            ) || 0;
+        const selectedIndex = sellingOptionSelect.value;
 
+        if (
+            selectedIndex === "" ||
+            !currentProduct
+        ) {
+            currentSellingOption = null;
 
-        const total =
-            price * quantity;
+            sellingPrice.value = "";
+            availableQuantity.value = "";
 
+            quantitySold.disabled = true;
 
-        totalSale.textContent =
-            "KSh " + total.toFixed(2);
+            totalSale.textContent = "KSh 0.00";
+            saleButton.disabled = true;
 
+            return;
+        }
 
-        saleQuantity.value =
-            quantity;
+        currentSellingOption =
+            currentProduct.options[Number(selectedIndex)];
+
+        if (!currentSellingOption) {
+            return;
+        }
+
+        sellingPrice.value =
+            currentSellingOption.price.toFixed(2);
+
+        const available = getAvailableQuantity(
+            currentProduct,
+            currentSellingOption
+       );
+
+        const location = getStockLocation(currentSellingOption);
+
+        const availabilityUnit =
+            currentSellingOption.unitCode === "base"
+                ? currentProduct.stockUnit
+                : currentSellingOption.label;
+
+        availableQuantity.value =
+            Number(available.toFixed(3)).toString()
+            + " × " + availabilityUnit
+            + " available in " + location;
+        saleSellingOptionId.value =
+            currentSellingOption.id;
+
+        saleUnitCode.value =
+            currentSellingOption.unitCode;
+
+        quantitySold.disabled = false;
+
+        const requiresWholeQuantity =
+            currentSellingOption.isBag ||
+            currentProduct.productType === "liquid";
+
+        quantitySold.min = requiresWholeQuantity ? "1" : "0.001";
+        quantitySold.step = requiresWholeQuantity ? "1" : "any";
+
+        quantitySold.focus();
+
+        updateTotal();
 
     });
 
-// FLOATING PAYMENT LOADING CARD
 
-const saleForm = document.getElementById(
-    "complete-sale-form"
-);
+    /*
+       QUANTITY AND TOTAL CALCULATION
+    */
 
-const saleButton = document.getElementById(
-    "complete-sale-button"
-);
-
-const loadingOverlay = document.getElementById(
-    "payment-loading-overlay"
-);
-
-const loadingTitle = document.getElementById(
-    "payment-loading-title"
-);
-
-const loadingMessage = document.getElementById(
-    "payment-loading-message"
-);
-
-const loadingAmount = document.getElementById(
-    "loading-payment-amount"
-);
-
-const loadingMethod = document.getElementById(
-    "loading-payment-method"
-);
+    quantitySold.addEventListener("input", updateTotal);
 
 
+    /*
+       PRODUCT SEARCH
+    */
 
-let saleSubmissionStarted = false;
+    productSearch.addEventListener("input", function () {
 
-saleForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
+        const search = productSearch.value.toLowerCase().trim();
 
-    if (saleSubmissionStarted) {
-        return;
-    }
+        Array.from(productSelect.options).forEach(function (option, index) {
 
-    const selectedOption =
-        productSelect.options[productSelect.selectedIndex];
+            if (index === 0) {
+                return;
+            }
 
-    const quantity = Number(quantitySold.value);
-    const availableStock = Number(
-        selectedOption?.dataset.stock || 0
-    );
+            const matches =
+                option.textContent.toLowerCase().includes(search);
 
-    if (
-        !productSelect.value ||
-        !Number.isInteger(quantity) ||
-        quantity <= 0 ||
-        quantity > availableStock
-    ) {
-        alert(
-            "Please select a product and enter a valid quantity within available stock."
-        );
-        return;
-    }
+            option.hidden = !matches;
 
-    const paymentMethod =
-        document.getElementById("payment_method").value;
-
-    const amount = Number(sellingPrice.value) * quantity;
-
-    loadingAmount.textContent =
-        "KSh " + amount.toLocaleString("en-KE", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
         });
 
-    loadingMethod.textContent = paymentMethod;
+    });
 
-    loadingTitle.textContent =
-        paymentMethod === "Cash"
-            ? "Completing Cash Sale"
-            : paymentMethod === "Bank"
-                ? "Submitting Bank Transfer Sale"
-                : "Submitting M-Pesa Sale";
 
-    loadingMessage.textContent =
-        paymentMethod === "Cash"
-            ? "Saving your sale and updating inventory..."
-            : paymentMethod === "Bank"
-                ? "Saving the sale. Bank payment remains pending until verified."
-                : "Submitting your sale. Payment confirmation will follow separately.";
+    /*
+       PAYMENT LOADING AND SALE SUBMISSION
+    */
 
-    loadingOverlay.hidden = false;
-    loadingOverlay.setAttribute("aria-hidden", "false");
+    saleForm.addEventListener("submit", async function (event) {
 
-    saleSubmissionStarted = true;
-    saleButton.disabled = true;
-    saleButton.textContent = "Please wait...";
+        event.preventDefault();
 
-    try {
-        const response = await fetch(saleForm.action, {
-            method: "POST",
-            body: new FormData(saleForm),
-            headers: {
-                "X-Requested-With": "XMLHttpRequest",
-                "Accept": "application/json"
-            },
-            credentials: "same-origin"
-        });
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-            throw new Error(
-                result.message || "The sale could not be saved."
-            );
+        if (saleSubmissionStarted) {
+            return;
         }
 
+        const quantity = Number(quantitySold.value);
+
+        if (
+            !currentProduct ||
+            !currentSellingOption ||
+            !Number.isFinite(quantity) ||
+            quantity <= 0
+        ) {
+            alert(
+                "Please select a product, selling size and valid quantity."
+            );
+            return;
+        }
+
+        const available = getAvailableQuantity(
+            currentProduct,
+            currentSellingOption
+        );
+
+        if (
+            quantity > available + 1e-9 ||
+            (
+                (currentSellingOption.isBag ||
+                 currentProduct.productType === "liquid") &&
+                !Number.isInteger(quantity)
+            )
+      ) {
+            alert("Insufficient stock available or invalid package quantity.");
+            return;
+        }
+
+        const amount =
+            quantity * currentSellingOption.price;
+
+        if (!Number.isFinite(amount) || amount < 0) {
+            alert("Please check the selling price and quantity.");
+            return;
+        }
+
+        const paymentMethod =
+            document.getElementById("payment_method").value;
+
+        loadingAmount.textContent = formatMoney(amount);
+
+        loadingMethod.textContent = paymentMethod;
+
         loadingTitle.textContent =
-            result.payment_status === "Paid"
-                ? "Sale Completed!"
-                : "Sale Recorded!";
+            paymentMethod === "Cash"
+                ? "Completing Cash Sale"
+                : paymentMethod === "Bank"
+                    ? "Submitting Bank Transfer Sale"
+                    : "Submitting M-Pesa Sale";
 
         loadingMessage.textContent =
-            result.payment_status === "Paid"
-                ? "Your sale has been saved and inventory updated."
-                : "Your sale is recorded. Payment is still pending.";
+            paymentMethod === "Cash"
+                ? "Saving your sale and updating inventory..."
+                : paymentMethod === "Bank"
+                    ? "Saving the sale. Bank payment remains pending until verified."
+                    : "Submitting your sale. Payment confirmation will follow separately.";
 
-        loadingOverlay.querySelector(".payment-spinner")
-            .style.animation = "none";
+        loadingOverlay.hidden = false;
 
-        loadingOverlay.querySelector(".payment-spinner")
-            .style.borderColor = "#13a875";
+        loadingOverlay.setAttribute("aria-hidden", "false");
 
-        loadingOverlay.querySelector(".payment-spinner")
-            .style.borderTopColor = "#13a875";
+        saleSubmissionStarted = true;
 
-        loadingOverlay.querySelector(".payment-loading-status")
-            .textContent = "✓ Sale saved successfully";
+        saleButton.disabled = true;
 
-        // Briefly show success, then open the actual sale details.
-        await new Promise(resolve => setTimeout(resolve, 900));
+        saleButton.textContent = "Please wait...";
 
-        window.location.assign(result.sale_url);
+        try {
 
-    } catch (error) {
-        loadingOverlay.hidden = true;
-        loadingOverlay.setAttribute("aria-hidden", "true");
+            const response = await fetch(saleForm.action, {
 
-        saleSubmissionStarted = false;
-        saleButton.disabled = false;
-        saleButton.textContent = "Complete Sale";
+                method: "POST",
 
-        alert(error.message || "Something went wrong. Please try again.");
-    }
+                body: new FormData(saleForm),
+
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Accept": "application/json"
+                },
+
+                credentials: "same-origin"
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "The sale could not be saved."
+                );
+            }
+
+            loadingTitle.textContent =
+                result.payment_status === "Paid"
+                    ? "Sale Completed!"
+                    : "Sale Recorded!";
+
+            loadingMessage.textContent =
+                result.payment_status === "Paid"
+                    ? "Your sale has been saved and inventory updated."
+                    : "Your sale is recorded. Payment is still pending.";
+
+            const spinner = loadingOverlay.querySelector(
+                ".payment-spinner"
+            );
+
+            spinner.style.animation = "none";
+            spinner.style.borderColor = "#13a875";
+            spinner.style.borderTopColor = "#13a875";
+
+            loadingOverlay.querySelector(
+                ".payment-loading-status"
+            ).textContent = "✓ Sale saved successfully";
+
+            await new Promise(resolve => setTimeout(resolve, 900));
+
+            window.location.assign(result.sale_url);
+
+        } catch (error) {
+
+            loadingOverlay.hidden = true;
+
+            loadingOverlay.setAttribute("aria-hidden", "true");
+
+            saleSubmissionStarted = false;
+
+            saleButton.disabled = false;
+
+            saleButton.textContent = "Complete Sale";
+
+            alert(
+                error.message ||
+                "Something went wrong. Please try again."
+            );
+
+        }
+
+    });
+
 });
-
 </script>
-
 
 {% endblock %}

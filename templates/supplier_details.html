@@ -516,6 +516,10 @@ Lena MiniMart | Supplier Details
                     </th>
 
                     <th>
+                        Payment Status
+                    </th>
+
+                    <th>
                         Outstanding
                     </th>
 
@@ -527,94 +531,82 @@ Lena MiniMart | Supplier Details
 
             </thead>
 
+           <tbody>
+               {% for delivery in deliveries %}
 
-            <tbody>
+                    {% set paid = namespace(total=0) %}
 
-                {% for delivery in deliveries %}
-
-                <tr>
-
-                    <!-- DELIVERY NUMBER -->
-
-                    <td>
-
-                        <strong>
-                            {{ delivery.delivery_number }}
-                        </strong>
-
-                    </td>
-
-
-                    <!-- DELIVERY DATE -->
-
-                    <td>
-
-                        {{ delivery.delivery_date.strftime(
-                            "%d %b %Y"
-                        ) }}
-
-                    </td>
-
-
-                    <!-- INVOICE -->
-
-                    <td>
-
-                        {{ delivery.invoice_number
-                            or "Not provided" }}
-
-                    </td>
-
-
-                    <!-- TOTAL -->
-
-                    <td>
-
-                        KSh
-                        {{ "%.2f"|format(
-                            delivery.total_amount or 0
-                        ) }}
-
-                    </td>
-
-                    <!-- OUTSTANDING BALANCE -->
-                    <td>
-                        {% set paid = delivery.supplier_payments
-                            |sum(attribute='amount') %}
-                        
-                            {% set balance = (delivery.total_amount or 0) - paid %}
-
-                            <strong class="{% if balance > 0 %}debt-outstanding{% else %}debt-cleared{% endif %}">
-                                KSH {{ "%.2f"|format([balance, 0]|max) }}
-                            </strong>
-                    </td> 
-
-                    
-                    <td>
-                        {% if balance > 0 %}
-
-                        <button
-                            type="button"
-                            class="primary-button open-payment-modal"
-                            data-delivery-id="{{ delivery.id }}"
-                            data-delivery-number="{{ delivery.delivery_number }}"
-                            data-supplier-id="{{ supplier.id }}"
-                            data-balance="{{ '%.2f'|format([balance, 0]|max) }}"
-                        >
-                           💳 Record Payment
-                        </button>
-
-                        {% else %}
-
-                        <span class="debt-cleared">✓ Paid</span>
-
+                    {% for payment in delivery.supplier_payments %}
+                        {% if payment.payment_status == 'Paid' %}
+                            {% set paid.total = paid.total + payment.amount %}
                         {% endif %}
-                    </td>
+                    {% endfor %}
 
-                </tr>
+                    {% set balance = (delivery.total_amount or 0) - paid.total %}
+
+                    {% if paid.total <= 0 %}
+                        {% set invoice_status = "Unpaid" %}
+                    {% elif balance > 0.009 %}
+                        {% set invoice_status = "Partially Paid" %}
+                    {% else %}
+                        {% set invoice_status = "Paid" %}
+                    {% endif %}
+
+                    <tr>
+                        <td>
+                            <strong>{{ delivery.delivery_number }}</strong>
+                        </td>
+
+                        <td>
+                            {{ delivery.delivery_date.strftime("%d %b %Y") }}
+                        </td>
+
+                        <td>
+                            {{ delivery.invoice_number or "Not provided" }}
+                        </td>
+
+                        <td>
+                            KSh {{ "%.2f"|format(delivery.total_amount or 0) }}
+                        </td>
+
+                        <td>
+                            <span class="purchase-status
+                                {% if invoice_status == 'Paid' %}
+                                    received
+                                {% elif invoice_status == 'Partially Paid' %}
+                                    partial
+                                {% else %}
+                                    pending
+                                {% endif %}">
+                                {{ invoice_status }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <strong class="{% if balance > 0.009 %}debt-outstanding{% else %}debt-cleared{% endif %}">
+                                KSh {{ "%.2f"|format([balance, 0]|max) }}
+                            </strong>
+                        </td>
+
+                        <td>
+                            {% if balance > 0.009 %}
+                                <button
+                                   type="button"
+                                   class="primary-button open-payment-modal"
+                                   data-delivery-id="{{ delivery.id }}"
+                                   data-delivery-number="{{ delivery.delivery_number }}"
+                                   data-supplier-id="{{ supplier.id }}"
+                                   data-balance="{{ '%.2f'|format([balance, 0]|max) }}"
+                                >
+                                   💳 Record Payment
+                                </button>
+                            {% else %}
+                                <span class="debt-cleared">✓ Paid</span>
+                            {% endif %}
+                        </td>
+                    </tr>
 
                 {% endfor %}
-
             </tbody>
 
         </table>
@@ -669,6 +661,10 @@ Lena MiniMart | Supplier Details
                     <th>Amount</th>
                     <th>Method</th>
                     <th>Reference</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                    <th>Confirmed By</th>
+                    <th>Confirmed At</th>
                     <th>Notes</th>
                 </tr>
             </thead>
@@ -689,6 +685,65 @@ Lena MiniMart | Supplier Details
                     <td>{{ payment.payment_method or "Not specified" }}</td>
 
                     <td>{{ payment.reference_number or "—" }}</td>
+
+                    <td>
+                        <span class="payment-status-badge
+                            {% if payment.payment_status == 'Paid' %}
+                                payment-status-paid
+                            {% elif payment.payment_status == 'Pending' %}
+                                payment-status-pending
+                            {% else %}
+                                payment-status-failed
+                            {% endif %}">
+                            {{ payment.payment_status }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if payment.payment_status == 'Pending'
+                              and payment.payment_method in ['Bank', 'M-Pesa'] %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for(
+                                    'confirm_supplier_payment',
+                                    supplier_id=supplier.id,
+                                    payment_id=payment.id
+                                ) }}"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="{{ csrf_token() }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="confirm-payment-button">
+                                    ✓ Confirm Payment
+                                </button>
+                            </form>
+
+                        {% else %}
+                            <span>—</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if payment.confirmed_user %}
+                            {{ payment.confirmed_user.owner_name }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if payment.confirmed_at %}
+                            {{ payment.confirmed_at.strftime("%d %b %Y, %H:%M") }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
 
                     <td>{{ payment.notes or "—" }}</td>
                 </tr>
@@ -778,9 +833,7 @@ Lena MiniMart | Supplier Details
             <select id="paymentMethod" name="payment_method" required>
                 <option value="Cash">Cash</option>
                 <option value="M-Pesa">M-Pesa</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="Cheque">Cheque</option>
-                <option value="Other">Other</option>
+                <option value="Bank">Bank Transfer</option>
             </select>
 
             <label for="paymentReference">Reference Number (optional)</label>
@@ -930,6 +983,5 @@ Lena MiniMart | Supplier Details
     });
 })();
 </script>
-
 
 {% endblock %}

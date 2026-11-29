@@ -1,293 +1,641 @@
-<!DOCTYPE html>
-<html lang="en">
 
-<head>
+{% extends "base.html" %}
 
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block title %}Lena MiniMart | Edit Product{% endblock %}
 
-    <title>Lena MiniMart | Edit Product</title>
+{% block content %}
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+<header class="dashboard-header">
+    <div>
+        <h1>Edit Product</h1>
+        <p>Update product information and settings.</p>
+    </div>
 
-</head>
+    <div class="user-profile">
+        <strong>{{ current_user.owner_name }}</strong>
+        <span>{{ current_user.role }}</span>
+    </div>
+</header>
 
-<body>
+<section class="dashboard-card product-form-card">
 
-    <div class="dashboard-page">
+    <div class="card-header">
+        <div>
+            <h3>Product Information</h3>
+            <p>Editing: {{ product.name }}</p>
+        </div>
+    </div>
 
-        <aside class="sidebar">
+    <form method="POST"
+          action="{{ url_for('edit_product', product_id=product.id) }}"
+          class="product-form"
+          id="editProductForm"
+          data-stock-unit="{{ product.stock_unit }}"
+          data-product-type="{{ product.product_type }}">
 
-            <div class="sidebar-brand">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                <div class="brand-icon">
-                    LM
+        <!-- BASIC DETAILS -->
+
+        <h3>Basic Details</h3>
+
+        <div class="form-row">
+
+            <div class="form-group">
+                <label for="name">Product Name</label>
+                <input type="text"
+                       id="name"
+                       name="name"
+                       value="{{ product.name }}"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label for="category">Category</label>
+                <input type="text"
+                       id="category"
+                       name="category"
+                       value="{{ product.category or '' }}"
+                       required>
+            </div>
+
+        </div>
+
+        <div class="form-group">
+            <label>Product Type</label>
+            <input type="text"
+                   value="{% if product.product_type == 'feed' %}Animal Feeds{% elif product.product_type == 'liquid' %}Liquids{% else %}General Goods{% endif %}"
+                   readonly>
+            <small class="form-help">Product type cannot be changed.</small>
+        </div>
+
+        <!-- PRODUCT MEASUREMENT -->
+
+        {% if product.product_type == 'feed' %}
+
+        <section class="product-type-fields">
+            <h3>Animal Feed Measurement</h3>
+
+            <div class="form-row">
+
+                <div class="form-group">
+                    <label for="bag_size">Reference Bag Weight (kg)</label>
+                    <input type="number"
+                           id="bag_size"
+                           name="bag_size"
+                           min="0.001"
+                           step="0.001"
+                           value="{{ product.bag_size or '' }}"
+                           required>
                 </div>
 
-                <div>
-                    <h2>LENA MINIMART</h2>
-                    <span>SHOP MANAGEMENT</span>
+                <div class="form-group">
+                    <label>Stock Measurement</label>
+                    <input type="text" value="Kilograms (kg)" readonly>
+                </div>
+
+            </div>
+        </section>
+
+        {% elif product.product_type == 'liquid' %}
+
+        <section class="product-type-fields">
+            <h3>Liquid Measurement</h3>
+
+            <div class="form-row">
+
+                <div class="form-group">
+                    <label for="can_size">Reference Can Capacity (litres)</label>
+                    <input type="number"
+                           id="can_size"
+                           name="can_size"
+                           min="0.001"
+                           step="0.001"
+                           value="{{ product.can_size or '' }}"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label>Stock Measurement</label>
+                    <input type="text" value="Litres (L)" readonly>
+                </div>
+
+            </div>
+        </section>
+
+        {% else %}
+
+        <section class="product-type-fields">
+            <h3>General Goods Measurement</h3>
+
+            <div class="form-group">
+                <label>Stock Measurement</label>
+                <input type="text" value="Pieces (pcs)" readonly>
+            </div>
+        </section>
+
+        {% endif %}
+
+        <!-- PRODUCT PRICES -->
+
+        <section class="product-type-fields">
+            <h3>Product Prices</h3>
+
+            <div class="form-row">
+
+                <div class="form-group">
+                    <label for="buying_price">
+                        Reference Buying Price (KSh per {{ product.stock_unit }})
+                    </label>
+                    <input type="number"
+                           id="buying_price"
+                           name="buying_price"
+                           min="0"
+                           step="0.01"
+                           value="{{ product.buying_price }}"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label for="selling_price">
+                        Standard Selling Price (KSh per {{ product.stock_unit }})
+                    </label>
+                    <input type="number"
+                           id="selling_price"
+                           name="selling_price"
+                           min="0"
+                           step="0.01"
+                           value="{{ product.selling_price }}"
+                           required>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- SELLING OPTIONS -->
+
+        <section class="selling-options-section">
+            <h3>Selling Sizes and Prices</h3>
+
+            <div id="existingSellingOptionsContainer">
+
+                {% for option in product.selling_options %}
+
+                <div class="selling-option-row existing-selling-option-row">
+
+                    <input type="hidden"
+                           name="existing_selling_option_id[]"
+                           value="{{ option.id }}">
+
+                    <div class="form-group">
+                        <label>Selling Size</label>
+                        <input type="text"
+                               name="existing_option_label[]"
+                               value="{{ option.unit_label }}"
+                               maxlength="50"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Stock Quantity ({{ product.stock_unit }})</label>
+                        <input type="number"
+                               name="existing_option_quantity[]"
+                               value="{{ option.stock_quantity }}"
+                               min="0.000001"
+                               step="0.000001"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Selling Price (KSh)</label>
+                        <input type="number"
+                               name="existing_option_price[]"
+                               value="{{ option.selling_price }}"
+                               min="0"
+                               step="0.01"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="packaging-active-label">
+                            <input type="checkbox"
+                                   name="active_selling_option_ids[]"
+                                   value="{{ option.id }}"
+                                   {% if option.is_active %}checked{% endif %}>
+                            Active
+                        </label>
+                    </div>
+
+                </div>
+
+                {% else %}
+                <p class="form-help">No selling sizes configured.</p>
+                {% endfor %}
+
+            </div>
+
+            <div id="newSellingOptionsContainer"></div>
+
+            <button type="button"
+                    id="addSellingOption"
+                    class="secondary-button">
+                + Add Selling Size
+            </button>
+        </section>
+
+        <!-- PURCHASE PACKAGING -->
+
+        <section class="selling-options-section">
+            <h3>Purchase Packaging Sizes</h3>
+
+            <p class="form-help">
+                Enter the sizes supplied by your suppliers.
+                Package descriptions are generated automatically.
+            </p>
+
+            <div id="existingPackagingContainer">
+
+                {% for packaging in product.packaging_options %}
+
+                <div class="selling-option-row existing-packaging-row">
+
+                    <input type="hidden"
+                           name="existing_packaging_id[]"
+                           value="{{ packaging.id }}">
+
+                    <div class="form-group">
+                        <label>Purchase Size</label>
+                        <input type="number"
+                               name="existing_package_size[]"
+                               value="{{ packaging.package_size }}"
+                               min="0.000001"
+                               step="0.001"
+                               {% if packaging.total_packages|float > 0 %}readonly{% endif %}
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Stock Measurement</label>
+                        <input type="text"
+                               value="{{ product.stock_unit }}"
+                               readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Current Package Stock</label>
+                        <input type="text"
+                               value="{{ packaging.total_packages }}"
+                               readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="packaging-active-label">
+                            <input type="checkbox"
+                                   name="active_packaging_ids[]"
+                                   value="{{ packaging.id }}"
+                                   {% if packaging.is_active %}checked{% endif %}>
+                            Active
+                        </label>
+                    </div>
+
+                    {% if packaging.total_packages|float > 0 %}
+                    <small class="form-help">
+                        Size cannot be changed while stock exists.
+                    </small>
+                    {% endif %}
+
+                </div>
+
+                {% else %}
+                <p class="form-help">No purchase sizes configured.</p>
+                {% endfor %}
+
+            </div>
+
+            <div id="newPackagingContainer"></div>
+
+            <button type="button"
+                    id="addNewPackaging"
+                    class="secondary-button">
+                + Add Purchase Size
+            </button>
+        </section>
+
+        <!-- CURRENT STOCK -->
+
+        <section class="product-type-fields">
+            <h3>Current Stock</h3>
+
+            <div class="form-row">
+
+                <div class="form-group">
+                    <label>Storage ({{ product.stock_unit }})</label>
+                    <input type="text"
+                           value="{{ product.storage_quantity }}"
+                           readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>Shop ({{ product.stock_unit }})</label>
+                    <input type="text"
+                           value="{{ product.shop_quantity }}"
+                           readonly>
                 </div>
 
             </div>
 
+            <div class="form-group">
+                <label>Total Remaining Stock ({{ product.stock_unit }})</label>
+                <input type="text"
+                       value="{{ product.quantity }}"
+                       readonly>
+            </div>
+        </section>
 
-            <nav class="sidebar-nav">
+        <!-- STOCK ALERTS -->
 
-                <a href="{{ url_for('dashboard') }}"
-                   class="nav-item">
-                    🏠 Dashboard
-                </a>
+        <section class="product-type-fields">
+            <h3>Stock Alerts</h3>
 
-                <a href="{{ url_for('products') }}"
-                   class="nav-item active">
-                    📦 Products & Stock
-                </a>
+            <div class="form-group">
+                <label for="low_stock_level">
+                    Low Stock Alert Level ({{ product.stock_unit }})
+                </label>
+                <input type="number"
+                       id="low_stock_level"
+                       name="low_stock_level"
+                       min="0"
+                       step="0.000001"
+                       value="{{ product.low_stock_level }}"
+                       required>
+            </div>
+        </section>
 
-                <a href="#"
-                   class="nav-item">
-                    🛒 Sales
-                </a>
+        <!-- SUPPLIER -->
 
-                <a href="#"
-                   class="nav-item">
-                    🚚 Suppliers
-                </a>
+        <section class="product-type-fields">
+            <h3>Supplier Information</h3>
 
-                <a href="#"
-                   class="nav-item">
-                    📥 Purchases
-                </a>
+            <div class="form-group">
+                <label for="supplier">Supplier</label>
+                <input type="text"
+                       id="supplier"
+                       name="supplier"
+                       value="{{ product.supplier or '' }}">
+            </div>
+        </section>
 
-                <a href="#"
-                   class="nav-item">
-                    📋 Sales History
-                </a>
+        <!-- ACTIONS -->
 
-                <a href="#"
-                   class="nav-item">
-                    📊 Reports
-                </a>
+        <div class="form-actions">
 
-                <a href="#"
-                   class="nav-item">
-                    ⚙️ Settings
-                </a>
+            <a href="{{ url_for('products') }}"
+               class="secondary-button">
+                Cancel
+            </a>
 
-                <a href="{{ url_for('logout') }}"
-                   class="nav-item logout-item">
-                    🚪 Logout
-                </a>
+            <button type="submit" class="primary-button">
+                Update Product
+            </button>
 
-            </nav>
+        </div>
 
-        </aside>
+    </form>
+</section>
 
+<script>
+document.addEventListener("DOMContentLoaded", function () {
 
-        <main class="main-content">
+    const form = document.getElementById("editProductForm");
+    if (!form) return;
 
-            <header class="dashboard-header">
+    const stockUnit = form.dataset.stockUnit;
 
-                <div>
+    // ADD SELLING SIZE
 
-                    <h1>Edit Product</h1>
+    const newSellingContainer =
+        document.getElementById("newSellingOptionsContainer");
 
-                    <p>
-                        Update your product information
-                    </p>
+    document.getElementById("addSellingOption")
+        .addEventListener("click", function () {
 
+            const row = document.createElement("div");
+            row.className = "selling-option-row new-selling-option-row";
+
+            row.innerHTML = `
+                <div class="form-group">
+                    <label>New Selling Size</label>
+                    <input type="text"
+                           name="new_option_label[]"
+                           maxlength="50"
+                           placeholder="e.g. 50 kg Bag"
+                           required>
                 </div>
 
-
-                <div class="user-profile">
-
-                    <strong>
-                        {{ current_user.owner_name }}
-                    </strong>
-
-                    <span>
-                        {{ current_user.role }}
-                    </span>
-
+                <div class="form-group">
+                    <label>Stock Quantity (${stockUnit})</label>
+                    <input type="number"
+                           name="new_option_quantity[]"
+                           min="0.000001"
+                           step="0.000001"
+                           required>
                 </div>
 
-            </header>
-
-
-            <section class="dashboard-card product-form-card">
-
-                <div class="card-header">
-
-                    <div>
-
-                        <h3>Edit Product</h3>
-
-                        <p>
-                            Update the details for
-                            {{ product.name }}.
-                        </p>
-
-                    </div>
-
+                <div class="form-group">
+                    <label>Selling Price (KSh)</label>
+                    <input type="number"
+                           name="new_option_price[]"
+                           min="0"
+                           step="0.01"
+                           required>
                 </div>
 
+                <button type="button" class="remove-option-button">
+                    Remove
+                </button>
+            `;
 
-                <form method="POST"
-                      class="product-form">
-                    
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            row.querySelector(".remove-option-button")
+                .addEventListener("click", () => row.remove());
 
-                    <div class="form-row">
-
-                        <div class="form-group">
-
-                            <label>
-                                Product Name
-                            </label>
-
-                            <input
-                                type="text"
-                                name="name"
-                                value="{{ product.name }}"
-                                required
-                            >
-
-                        </div>
+            newSellingContainer.appendChild(row);
+        });
 
 
-                        <div class="form-group">
+    // ADD PURCHASE SIZE
 
-                            <label>
-                                Category
-                            </label>
+    const newPackagingContainer =
+        document.getElementById("newPackagingContainer");
 
-                            <input
-                                type="text"
-                                name="category"
-                                value="{{ product.category or '' }}"
-                            >
+    document.getElementById("addNewPackaging")
+        .addEventListener("click", function () {
 
-                        </div>
+            const row = document.createElement("div");
+            row.className = "selling-option-row new-packaging-row";
 
-                    </div>
+            row.innerHTML = `
+                <div class="form-group">
+                    <label>Purchase Size (${stockUnit})</label>
+                    <input type="number"
+                           name="purchase_package_size[]"
+                           min="0.000001"
+                           step="0.001"
+                           placeholder="e.g. 90"
+                           required>
+                </div>
 
+                <div class="form-group">
+                    <label>Stock Measurement</label>
+                    <input type="text" value="${stockUnit}" readonly>
+                </div>
 
-                    <div class="form-row">
+                <button type="button" class="remove-option-button">
+                    Remove
+                </button>
+            `;
 
-                        <div class="form-group">
+            row.querySelector(".remove-option-button")
+                .addEventListener("click", () => row.remove());
 
-                            <label>
-                                Buying Price (KSh)
-                            </label>
-
-                            <input
-                                type="number"
-                                name="buying_price"
-                                step="0.01"
-                                min="0"
-                                value="{{ product.buying_price }}"
-                                required
-                            >
-
-                        </div>
-
-
-                        <div class="form-group">
-
-                            <label>
-                                Selling Price (KSh)
-                            </label>
-
-                            <input
-                                type="number"
-                                name="selling_price"
-                                step="0.01"
-                                min="0"
-                                value="{{ product.selling_price }}"
-                                required
-                            >
-
-                        </div>
-
-                    </div>
+            newPackagingContainer.appendChild(row);
+        });
 
 
-                    <div class="form-row">
+    // FORM VALIDATION
 
-                        <div class="form-group">
+    form.addEventListener("submit", function (event) {
 
-                            <label>
-                                Quantity
-                            </label>
+        // SELLING OPTIONS
 
-                            <input
-                                type="number"
-                                name="quantity"
-                                min="0"
-                                value="{{ product.quantity }}"
-                                required
-                            >
+        const labels = [
+            ...form.querySelectorAll(
+                'input[name="existing_option_label[]"], ' +
+                'input[name="new_option_label[]"]'
+            )
+        ];
 
-                        </div>
+        const quantities = [
+            ...form.querySelectorAll(
+                'input[name="existing_option_quantity[]"], ' +
+                'input[name="new_option_quantity[]"]'
+            )
+        ];
+
+        const prices = [
+            ...form.querySelectorAll(
+                'input[name="existing_option_price[]"], ' +
+                'input[name="new_option_price[]"]'
+            )
+        ];
+
+        const usedLabels = new Set();
+
+        for (let i = 0; i < labels.length; i++) {
+
+            const label = labels[i].value.trim().toLowerCase();
+            const quantity = Number(quantities[i].value);
+            const price = Number(prices[i].value);
+
+            if (
+                !label ||
+                !Number.isFinite(quantity) ||
+                quantity <= 0 ||
+                !Number.isFinite(price) ||
+                price < 0
+            ) {
+                event.preventDefault();
+                alert("Enter valid selling sizes, quantities and prices.");
+                return;
+            }
+
+            const existingRow = labels[i].closest(
+                ".existing-selling-option-row"
+            );
+
+            if (
+                existingRow &&
+                !existingRow.querySelector(
+                    'input[name="active_selling_option_ids[]"]'
+                ).checked
+            ) {
+                continue;
+            }
+
+            if (usedLabels.has(label)) {
+                event.preventDefault();
+                alert("Active selling sizes must have unique names.");
+                return;
+            }
+
+            usedLabels.add(label);
+        }
 
 
-                        <div class="form-group">
+        // PURCHASE SIZE VALIDATION
 
-                            <label>
-                                Low Stock Alert Level
-                            </label>
+        const existingSizes = [
+            ...form.querySelectorAll(
+                'input[name="existing_package_size[]"]'
+            )
+        ];
 
-                            <input
-                                type="number"
-                                name="low_stock_level"
-                                min="0"
-                                value="{{ product.low_stock_level }}"
-                                required
-                            >
+        const newSizes = [
+            ...form.querySelectorAll(
+                'input[name="purchase_package_size[]"]'
+            )
+        ];
 
-                        </div>
+        const activeSizes = new Set();
 
-                    </div>
+        for (const input of existingSizes) {
 
+            const size = Number(input.value);
 
-                    <div class="form-group">
+            if (!Number.isFinite(size) || size <= 0) {
+                event.preventDefault();
+                alert("Enter valid existing purchase sizes.");
+                return;
+            }
 
-                        <label>
-                            Supplier
-                        </label>
+            const row = input.closest(".existing-packaging-row");
 
-                        <input
-                            type="text"
-                            name="supplier"
-                            value="{{ product.supplier or '' }}"
-                        >
+            const checkbox = row.querySelector(
+                'input[name="active_packaging_ids[]"]'
+            );
 
-                    </div>
+            if (!checkbox.checked) continue;
 
+            if (activeSizes.has(size)) {
+                event.preventDefault();
+                alert("Active purchase sizes must be unique.");
+                return;
+            }
 
-                    <div class="form-actions">
+            activeSizes.add(size);
+        }
 
-                        <a href="{{ url_for('products') }}"
-                           class="secondary-button">
-                            Cancel
-                        </a>
+        for (const input of newSizes) {
 
-                        <button type="submit"
-                                class="primary-button">
-                            Update Product
-                        </button>
+            const size = Number(input.value);
 
-                    </div>
+            if (!Number.isFinite(size) || size <= 0) {
+                event.preventDefault();
+                alert("Enter a valid purchase size.");
+                return;
+            }
 
-                </form>
+            if (activeSizes.has(size)) {
+                event.preventDefault();
+                alert("This purchase size already exists.");
+                return;
+            }
 
-            </section>
+            activeSizes.add(size);
+        }
 
-        </main>
+    });
 
-    </div>
+});
+</script>
 
-</body>
-
-</html>
+{% endblock %}

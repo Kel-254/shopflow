@@ -1,0 +1,449 @@
+
+{% extends "base.html" %}
+
+{% block title %}Stock Operations | Lena MiniMart{% endblock %}
+
+{% block content %}
+
+<div class="stock-ops-page">
+
+    <div class="stock-ops-header">
+        <div>
+            <div class="page-breadcrumb">
+                <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                <span>/</span>
+                <strong>Stock Operations</strong>
+            </div>
+
+            <h1>Stock Operations</h1>
+            <p>Manage physical counts and stock transfers.</p>
+        </div>
+
+        <div class="stock-ops-header-icon">📦</div>
+    </div>
+
+{% if products %}
+<!-- STOCK OVERVIEW -->
+<section class="ops-panel stock-overview-panel">
+
+    <div class="ops-panel-heading">
+        <div class="ops-heading-icon">📦</div>
+        <div>
+            <span class="ops-eyebrow">INVENTORY SUMMARY</span>
+            <h2>Stock Overview</h2>
+            <p>View current stock balances in Storage and Shop.</p>
+        </div>
+    </div>
+
+    <div class="stock-overview-table-wrapper">
+        <table class="ops-table stock-overview-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Storage</th>
+                    <th>Shop</th>
+                    <th>Total Stock</th>
+                    <th>Shop Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for product in products %}
+                {% set storage_packages = product.container_stocks
+                    |selectattr('location', 'equalto', 'storage')
+                    |list %}
+
+                <tr>
+                    <td>
+                        <strong>{{ product.name }}</strong>
+                        <small class="stock-overview-type">
+                            {{ product.product_type|capitalize }}
+                        </small>
+                    </td>
+
+                    <td>
+                        {% if storage_packages %}
+                            {% for package in storage_packages %}
+                            <div class="stock-package-list">
+                                <strong>
+                                    {{ package.quantity|int }}
+                                    {{ package.container_name }}{% if package.quantity != 1 %}s{% endif %}
+                                </strong>
+                                <small>
+                                    × {{ "%g"|format(package.container_size) }}
+                                    {{ product.stock_unit }}
+                                </small>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <strong>
+                                {{ "%g"|format(product.storage_quantity) }}
+                                {{ product.stock_unit }}
+                            </strong>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <strong>
+                            {{ "%g"|format(product.shop_quantity) }}
+                            {{ product.stock_unit }}
+                        </strong>
+                    </td>
+
+                    <td>
+                        <strong>
+                            {{ "%g"|format(product.storage_quantity + product.shop_quantity) }}
+                            {{ product.stock_unit }}
+                        </strong>
+                    </td>
+
+                    <td>
+                        {% if product.shop_quantity <= 0 %}
+                            <span class="stock-status out-of-stock">
+                                Out of Stock
+                            </span>
+                        {% elif product.shop_quantity <= product.low_stock_level %}
+                            <span class="stock-status low-stock">
+                                Low Stock
+                            </span>
+                        {% else %}
+                            <span class="stock-status in-stock">
+                                In Stock
+                            </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</section>
+<!-- END STOCK OVERVIEW -->
+
+
+<section class="ops-panel physical-count-panel">
+
+        <div class="ops-panel-heading">
+            <div class="ops-heading-icon">📋</div>
+            <div>
+                <span class="ops-eyebrow">INVENTORY VERIFICATION</span>
+                <h2>Physical Stock Count</h2>
+                <p>Record the full packages physically available.</p>
+            </div>
+        </div>
+
+        <div class="ops-info">
+            Physical counts record differences only. They do not change inventory.
+        </div>
+
+        <form
+            method="POST"
+            action="#"
+            id="physicalCountForm"
+            class="ops-form"
+        >
+
+            <div class="ops-form-grid">
+
+                <div class="ops-field">
+                    <label for="countProduct">Select Product</label>
+                    <select id="countProduct" required>
+                        <option value="">Choose a product</option>
+
+                        {% for product in products %}
+                        <option
+                            value="{{ product.id }}"
+                            data-type="{{ product.product_type }}"
+                            data-unit="{{ product.stock_unit }}"
+                            data-storage="{{ product.storage_quantity }}"
+                            data-shop="{{ product.shop_quantity }}"
+                            data-total="{{ product.quantity }}"
+                            data-count-url="{{ url_for('record_physical_count', product_id=product.id) }}"
+                            data-transfer-url="{{ url_for('transfer_stock_to_shop', product_id=product.id) }}"
+                        >
+                            {{ product.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="ops-field">
+                    <label for="countLocation">Location</label>
+                    <select name="location" id="countLocation" required>
+                        <option value="storage">Storage</option>
+                        <option value="shop">Shop</option>
+                    </select>
+                </div>
+
+                <div class="ops-field" id="countPackagingField">
+                    <label for="countPackaging">Package Size</label>
+                    <select name="packaging_id" id="countPackaging">
+                        <option value="">Select package size</option>
+                    </select>
+                </div>
+
+                <div class="ops-field">
+                    <label for="physicalCount" id="physicalCountLabel">
+                        Number of Packages
+                    </label>
+                    <input
+                        type="number"
+                        name="physical_count"
+                        id="physicalCount"
+                        min="0"
+                        step="1"
+                        required
+                        placeholder="Enter actual count"
+                    >
+                </div>
+
+                <div class="ops-field ops-full">
+                    <div class="ops-balance-preview" id="countBalance">
+                        <span>Select a product to view its stock balances.</span>
+                    </div>
+                </div>
+
+                <div class="ops-field ops-full">
+                    <button type="submit" class="ops-primary-button">
+                        Save Physical Count
+                    </button>
+                </div>
+
+            </div>
+        </form>
+
+    </section>
+
+
+    <section class="ops-panel transfer-panel">
+
+        <div class="ops-panel-heading">
+            <div class="ops-heading-icon">🔄</div>
+            <div>
+                <span class="ops-eyebrow">STOCK MOVEMENT</span>
+                <h2>Transfer Stock to Shop</h2>
+                <p>Move available packages from Storage to Shop.</p>
+            </div>
+        </div>
+
+        <form
+            method="POST"
+            action="#"
+            id="transferForm"
+            class="ops-form"
+        >
+
+            <div class="ops-form-grid">
+
+                <div class="ops-field">
+                    <label for="transferProduct">Select Product</label>
+                    <select id="transferProduct" required>
+                        <option value="">Choose a product</option>
+
+                        {% for product in products %}
+                        <option
+                            value="{{ product.id }}"
+                            data-type="{{ product.product_type }}"
+                            data-unit="{{ product.stock_unit }}"
+                            data-storage="{{ product.storage_quantity }}"
+                            data-shop="{{ product.shop_quantity }}"
+                            data-total="{{ product.quantity }}"
+                            data-transfer-url="{{ url_for('transfer_stock_to_shop', product_id=product.id) }}"
+                        >
+                            {{ product.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="ops-field" id="transferPackagingField">
+                    <label for="transferPackaging">Package Size</label>
+                    <select name="packaging_id" id="transferPackaging">
+                        <option value="">Select package size</option>
+                    </select>
+                </div>
+
+                <div class="ops-field">
+                    <label for="transferPackages" id="transferQuantityLabel">
+                        Number of Packages
+                    </label>
+                    <input
+                        type="number"
+                        name="packages"
+                        id="transferPackages"
+                        min="1"
+                        step="1"
+                        required
+                        placeholder="Enter quantity"
+                    >
+                </div>
+
+                <div class="ops-field">
+                    <label>Available Storage Stock</label>
+                    <div class="ops-available-stock" id="availableStorage">
+                        Select a product
+                    </div>
+                </div>
+
+                <div class="ops-field ops-full">
+                    <div class="ops-balance-preview" id="transferBalance">
+                        <span>Select a product to view its stock balances.</span>
+                    </div>
+                </div>
+
+                <div class="ops-field ops-full">
+                    <button type="submit" class="ops-primary-button">
+                        Confirm Stock Transfer
+                    </button>
+                </div>
+
+            </div>
+        </form>
+
+    </section>
+
+
+    <div class="ops-package-data" hidden>
+
+         {% for product in products %}
+        <select data-product-packages="{{ product.id }}">
+
+            {% for option in product.packaging_options %}
+                {% if option.is_active %}
+                <option
+                    value="{{ option.id }}"
+                    data-size="{{ option.package_size }}"
+                >
+                    {{ option.package_name }}
+                    ({{ "%g"|format(option.package_size) }}
+                    {{ product.stock_unit }})
+                </option>
+                {% endif %}
+            {% endfor %}
+
+        </select>
+        {% endfor %}
+
+    </div>
+
+    {% else %}
+
+    <section class="ops-panel ops-empty-state">
+        <div class="ops-empty-icon">📦</div>
+        <h2>No Products Available</h2>
+        <p>Add products before recording physical counts or transferring stock.</p>
+        <a href="{{ url_for('add_product') }}" class="ops-primary-button">
+            Add Product
+        </a>
+    </section>
+
+    {% endif %}
+
+
+    {% if physical_counts or recent_transfers %}
+
+    <section class="ops-panel ops-activity-panel">
+
+        <div class="ops-panel-heading">
+            <div class="ops-heading-icon">🕘</div>
+            <div>
+                <span class="ops-eyebrow">LATEST RECORDS</span>
+                <h2>Recent Stock Activity</h2>
+                <p>Review your latest counts and transfers.</p>
+            </div>
+        </div>
+
+
+        {% if physical_counts %}
+        <h3 class="ops-subheading">Recent Physical Counts</h3>
+
+        <div class="ops-table-wrapper">
+            <table class="ops-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Product</th>
+                        <th>Location</th>
+                        <th>Package</th>
+                        <th>Counted</th>
+                        <th>Difference</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for count in physical_counts %}
+                    <tr>
+                        <td>{{ count.counted_at.strftime("%d %b %Y, %I:%M %p") }}</td>
+                        <td><strong>{{ count.product.name }}</strong></td>
+                        <td>{{ count.location|capitalize }}</td>
+                        <td>{{ count.package_name }}</td>
+                        <td>{{ count.physical_count }}</td>
+                        <td>
+                            {% if count.difference < -0.0001 %}
+                                <span class="ops-shortage">
+                                    {{ "%g"|format(count.difference) }}
+                                </span>
+                            {% elif count.difference > 0.0001 %}
+                                <span class="ops-surplus">
+                                    +{{ "%g"|format(count.difference) }}
+                                </span>
+                            {% else %}
+                                <span class="ops-match">Matches</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+
+        {% if recent_transfers %}
+        <h3 class="ops-subheading">Recent Transfers</h3>
+
+        <div class="ops-table-wrapper">
+            <table class="ops-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Product</th>
+                        <th>Packages</th>
+                        <th>Quantity Moved</th>
+                        <th>Movement</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for movement in recent_transfers %}
+                    <tr>
+                        <td>{{ movement.created_at.strftime("%d %b %Y, %I:%M %p") }}</td>
+                        <td><strong>{{ movement.product.name }}</strong></td>
+                        <td>{{ movement.packages_moved or 0 }}</td>
+                        <td>
+                            {{ "%g"|format(movement.quantity) }}
+                            {{ movement.product.stock_unit }}
+                        </td>
+                        <td>
+                            <span class="ops-transfer-badge">
+                                Storage → Shop
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+    </section>
+
+    {% endif %}
+
+</div>
+
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+{% endblock %}

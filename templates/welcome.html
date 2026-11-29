@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Welcome | Lena MiniMart</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="welcome-page">
+
+    <div class="welcome-background">
+        <div class="floating-orb orb-one"></div>
+        <div class="floating-orb orb-two"></div>
+        <div class="floating-orb orb-three"></div>
+        <div class="floating-orb orb-four"></div>
+
+        <div class="floating-ring ring-one"></div>
+        <div class="floating-ring ring-two"></div>
+
+        <div class="background-glow"></div>
+    </div>
+
+    <main class="welcome-wrapper">
+
+        <div class="welcome-card">
+
+            <div class="welcome-top-label">
+                <span class="status-dot"></span>
+                SMART BUSINESS MANAGEMENT
+            </div>
+
+            <div class="welcome-brand-icon">
+                <span class="brand-initial">LM</span>
+                <span class="brand-icon-shine"></span>
+            </div>
+
+            <h2 class="welcome-brand-name">
+                Lena <span>MiniMart</span>
+            </h2>
+
+            <p class="welcome-shop-label">
+                YOUR BUSINESS MANAGEMENT SPACE
+            </p>
+
+            <div class="welcome-divider">
+                <span></span>
+                <div class="divider-diamond"></div>
+                <span></span>
+            </div>
+
+            <p class="welcome-eyebrow">
+                YOUR BUSINESS. YOUR CONTROL.
+            </p>
+
+            <h1>
+                Welcome to a<br>
+                <span>Smarter Way</span> to Manage.
+            </h1>
+
+            <p class="welcome-description">
+                Everything your shop needs, beautifully organized.
+                Manage inventory, monitor sales and grow your business
+                with confidence.
+            </p>
+
+            <div class="welcome-actions">
+
+                <a href="{{ url_for('login') }}"
+                   class="welcome-action login-button">
+
+                    <span class="action-icon">↗</span>
+
+                    <span class="action-text">
+                        <strong>Welcome Back</strong>
+                        <small>Sign in to your account</small>
+                    </span>
+
+                    <span class="action-arrow">→</span>
+                </a>
+
+                <a href="{{ url_for('register_shop') }}"
+                   class="welcome-action register-button">
+
+                    <span class="action-icon">✦</span>
+
+                    <span class="action-text">
+                        <strong>Start Your Journey</strong>
+                        <small>Create your shop account</small>
+                    </span>
+
+                    <span class="action-arrow">→</span>
+                </a>
+
+            </div>
+
+            <div class="welcome-footer">
+                <span>SECURE</span>
+                <span class="footer-separator">•</span>
+                <span>SIMPLE</span>
+                <span class="footer-separator">•</span>
+                <span>SMART</span>
+            </div>
+
+        </div>
+
+        <p class="welcome-copyright">
+            © {{ 2026 }} Lena MiniMart. All rights reserved.
+        </p>
+
+    </main>
+
+</body>
+</html>

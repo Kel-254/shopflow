@@ -7,7 +7,6 @@ Lena MiniMart | Create Purchase Order
 {% block content %}
 
 <header class="dashboard-header">
-
     <div>
         <h1>Create Purchase Order</h1>
         <p>Create a new order for your supplier.</p>
@@ -16,31 +15,33 @@ Lena MiniMart | Create Purchase Order
     <a href="{{ url_for('purchases') }}" class="secondary-button">
         ← Back to Purchases
     </a>
-
 </header>
 
 
 <section class="dashboard-card purchase-order-form-card">
 
     <div class="card-header">
-
         <div>
             <h3>Order Information</h3>
             <p>Enter the supplier and products you want to order.</p>
         </div>
-
     </div>
 
 
     <form method="POST" id="purchaseOrderForm">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+        >
+
 
         <!-- ORDER INFORMATION -->
 
         <div class="form-grid">
 
             <div class="form-group">
-
                 <label for="order_number">
                     Order Number <span>*</span>
                 </label>
@@ -52,16 +53,15 @@ Lena MiniMart | Create Purchase Order
                     placeholder="e.g. PO-00001"
                     required
                 >
-
             </div>
 
-            <div class ="form-group">
+
+            <div class="form-group">
                 <label for="order_date">
-                    Order Date 
-                   <span>*</span>
+                    Order Date <span>*</span>
                 </label>
 
-                <input 
+                <input
                     type="date"
                     id="order_date"
                     name="order_date"
@@ -71,7 +71,6 @@ Lena MiniMart | Create Purchase Order
 
 
             <div class="form-group">
-
                 <label for="supplier_id">
                     Supplier <span>*</span>
                 </label>
@@ -81,13 +80,9 @@ Lena MiniMart | Create Purchase Order
                     name="supplier_id"
                     required
                 >
-
-                    <option value="">
-                        Select supplier
-                    </option>
+                    <option value="">Select supplier</option>
 
                     {% for supplier in suppliers %}
-
                     <option
                         value="{{ supplier.id }}"
                         data-name="{{ supplier.name }}"
@@ -98,31 +93,39 @@ Lena MiniMart | Create Purchase Order
                     >
                         {{ supplier.name }}
                     </option>
-
                     {% endfor %}
-
                 </select>
-
             </div>
+
+
             <!-- SUPPLIER DETAILS PREVIEW -->
+
             <div
-                 id="dupplierPreview"
-                 class="supplier-preview"
-                 style="display: none;"
-            >    
+                id="supplierPreview"
+                class="supplier-preview"
+                style="display: none;"
+            >
+
                 <div class="supplier-preview-header">
+
                     <div class="supplier-preview-icon">
-                         🚚
+                        🚚
                     </div>
+
                     <div>
                         <span>SUPPLIER DETAILS</span>
+
                         <h3 id="previewSupplierName">
                             Supplier Name
                         </h3>
                     </div>
+
                 </div>
-                <div class="supplier detail">
+
+
+                <div class="supplier-detail">
                     <span class="supplier-detail-icon">📞</span>
+
                     <div>
                         <small>Phone</small>
                         <strong id="previewSupplierPhone">
@@ -130,18 +133,23 @@ Lena MiniMart | Create Purchase Order
                         </strong>
                     </div>
                 </div>
+
+
                 <div class="supplier-detail">
-                    <span class="suppler-detail-icon">✉️</span>
+                    <span class="supplier-detail-icon">✉️</span>
+
                     <div>
                         <small>Email</small>
                         <strong id="previewSupplierEmail">
                             Not provided
                         </strong>
                     </div>
-
                 </div>
+
+
                 <div class="supplier-detail">
                     <span class="supplier-detail-icon">📍</span>
+
                     <div>
                         <small>Address</small>
                         <strong id="previewSupplierAddress">
@@ -149,8 +157,11 @@ Lena MiniMart | Create Purchase Order
                         </strong>
                     </div>
                 </div>
+
+
                 <div class="supplier-detail">
                     <span class="supplier-detail-icon">🧾</span>
+
                     <div>
                         <small>KRA PIN</small>
                         <strong id="previewSupplierKra">
@@ -158,14 +169,13 @@ Lena MiniMart | Create Purchase Order
                         </strong>
                     </div>
                 </div>
-                
+
             </div>
-               
 
         </div>
 
 
-        <!-- PRODUCTS -->
+        <!-- PRODUCTS TO ORDER -->
 
         <div class="purchase-items-section">
 
@@ -173,13 +183,18 @@ Lena MiniMart | Create Purchase Order
 
                 <div>
                     <h3>Products to Order</h3>
-                    <p>Add the products and quantities you want from the supplier.</p>
+
+                    <p>
+                        Select a package size, enter the number of packages
+                        and the price charged for one complete package.
+                    </p>
                 </div>
+
 
                 <button
                     type="button"
                     class="secondary-button"
-                    onclick="addPurchaseItem()"
+                    id="addPurchaseItemButton"
                 >
                     + Add Product
                 </button>
@@ -191,6 +206,8 @@ Lena MiniMart | Create Purchase Order
 
                 <div class="purchase-item">
 
+                    <!-- PRODUCT -->
+
                     <div class="form-group">
 
                         <label>
@@ -199,65 +216,130 @@ Lena MiniMart | Create Purchase Order
 
                         <select
                             name="product_id[]"
+                            class="purchase-product-select"
                             required
                         >
-
-                            <option value="">
-                                Select product
-                            </option>
+                            <option value="">Select product</option>
 
                             {% for product in products %}
-
-                            <option value="{{ product.id }}">
+                            <option
+                                value="{{ product.id }}"
+                                data-unit="{{ product.stock_unit or 'piece' }}"
+                            >
                                 {{ product.name }}
                             </option>
-
                             {% endfor %}
 
                         </select>
 
+                        <small class="purchase-product-info">
+                            Select a product to view its packaging options.
+                        </small>
+
                     </div>
 
+
+                    <!-- PACKAGING -->
 
                     <div class="form-group">
 
                         <label>
-                            Quantity <span>*</span>
+                            Package Type <span>*</span>
+                        </label>
+
+                        <select
+                            name="packaging_id[]"
+                            class="purchase-packaging-select"
+                            required
+                            disabled
+                        >
+                            <option value="">
+                                Select product first
+                            </option>
+                        </select>
+
+                        <small class="purchase-unit-label">
+                            Package size: Not selected
+                        </small>
+
+                    </div>
+
+
+                    <!-- PACKAGE COUNT -->
+
+                    <div class="form-group">
+
+                        <label>
+                            Number of Packages <span>*</span>
                         </label>
 
                         <input
                             type="number"
-                            name="quantity[]"
-                            min="1"
-                            placeholder="0"
+                            name="packages_ordered[]"
+                            class="purchase-packages"
+                            min="0.000001"
+                            step="0.000001"
+                            placeholder="e.g. 3"
                             required
                         >
 
+                        <small class="purchase-quantity-info">
+                            Enter the number of bags, jerricans or packages.
+                        </small>
+
                     </div>
 
+
+                    <!-- PRICE PER PACKAGE -->
 
                     <div class="form-group">
 
                         <label>
-                            Expected Buying Price <span>*</span>
+                            Price per Package (KSh) <span>*</span>
                         </label>
 
                         <input
                             type="number"
-                            name="buying_price[]"
+                            name="package_buying_price[]"
+                            class="purchase-package-price"
                             min="0"
                             step="0.01"
-                            placeholder="0.00"
+                            placeholder="e.g. 3250"
                             required
                         >
+
+                        <small class="purchase-price-unit">
+                            Price for one complete package.
+                        </small>
 
                     </div>
 
 
+                    <!-- TOTAL STOCK QUANTITY -->
+
                     <div class="form-group">
 
                         <label>
-                            Total
+                            Total Stock Quantity
+                        </label>
+
+                        <div class="purchase-stock-quantity">
+                            0
+                        </div>
+
+                        <small class="purchase-standard-unit">
+                            Standard quantity
+                        </small>
+
+                    </div>
+
+
+                    <!-- LINE TOTAL -->
+
+                    <div class="form-group">
+
+                        <label>
+                            Line Total
                         </label>
 
                         <div class="purchase-item-total">
@@ -266,17 +348,21 @@ Lena MiniMart | Create Purchase Order
 
                     </div>
 
+
+                    <!-- REMOVE ITEM -->
+
                     <button
                         type="button"
                         class="remove-purchase-item"
-                        onclick="removePurchaseItem(this)"
                         title="Remove product"
                     >
                         ✕
                     </button>
 
                 </div>
-             </div>
+
+            </div>
+
         </div>
 
 
@@ -324,6 +410,7 @@ Lena MiniMart | Create Purchase Order
                 Cancel
             </a>
 
+
             <button
                 type="submit"
                 class="primary-button"
@@ -338,74 +425,103 @@ Lena MiniMart | Create Purchase Order
 </section>
 
 
+<!-- PACKAGING DATA -->
+
+<script type="application/json" id="packagingData">
+    {{ packaging_data | tojson }}
+</script>
+
+
 <script>
 
 // =========================================
-// PURCHASE ORDER ITEMS
+// PACKAGING DATA
 // =========================================
 
+const packagingData = JSON.parse(
+    document.getElementById("packagingData").textContent
+);
+
+
+// =========================================
+// CURRENCY FORMAT
+// =========================================
+
+function formatCurrency(value) {
+
+    return "KSh " + value.toLocaleString("en-KE", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+
+}
+
+
+// =========================================
+// ADD PURCHASE ITEM
+// =========================================
 
 function addPurchaseItem() {
 
-    const container =
-        document.getElementById("purchaseItems");
+    const container = document.getElementById("purchaseItems");
 
-    const firstItem =
-        container.querySelector(".purchase-item");
+    const firstItem = container.querySelector(".purchase-item");
 
-    const newItem =
-        firstItem.cloneNode(true);
+    const newItem = firstItem.cloneNode(true);
 
 
-    // -----------------------------------------
-    // CLEAR INPUTS
-    // -----------------------------------------
+    // Clear inputs.
 
-    newItem.querySelectorAll("input").forEach(
-        input => {
-            input.value = "";
-        }
-    );
+    newItem.querySelectorAll("input").forEach(input => {
+        input.value = "";
+    });
 
 
-    // -----------------------------------------
-    // RESET SELECTS
-    // -----------------------------------------
+    // Reset product dropdown.
 
-    newItem.querySelectorAll("select").forEach(
-        select => {
-            select.selectedIndex = 0;
-        }
-    );
+    const productSelect =
+        newItem.querySelector(".purchase-product-select");
+
+    productSelect.selectedIndex = 0;
 
 
-    // -----------------------------------------
-    // RESET ITEM TOTAL
-    // -----------------------------------------
+    // Reset packaging dropdown.
 
-    newItem.querySelector(
-        ".purchase-item-total"
-    ).textContent =
+    const packagingSelect =
+        newItem.querySelector(".purchase-packaging-select");
+
+    packagingSelect.innerHTML =
+        '<option value="">Select product first</option>';
+
+    packagingSelect.selectedIndex = 0;
+
+    packagingSelect.disabled = true;
+
+
+    // Reset information.
+
+    newItem.querySelector(".purchase-product-info").textContent =
+        "Select a product to view its packaging options.";
+
+    newItem.querySelector(".purchase-unit-label").textContent =
+        "Package size: Not selected";
+
+    newItem.querySelector(".purchase-standard-unit").textContent =
+        "Standard quantity";
+
+    newItem.querySelector(".purchase-stock-quantity").textContent =
+        "0";
+
+    newItem.querySelector(".purchase-item-total").textContent =
         "KSh 0.00";
 
 
-    // Add new row
     container.appendChild(newItem);
 
-
-    // Attach calculations
     attachPurchaseCalculations(newItem);
 
-
-    // Update remove buttons
     updateRemoveButtons();
 
-
-    // Update product dropdowns
-    updateProductOptions();
-
-
-    // Recalculate order total
     calculateOrderTotal();
 
 }
@@ -415,40 +531,25 @@ function addPurchaseItem() {
 // REMOVE PURCHASE ITEM
 // =========================================
 
-
 function removePurchaseItem(button) {
 
-    const container =
-        document.getElementById("purchaseItems");
+    const container = document.getElementById("purchaseItems");
 
-    const items =
-        container.querySelectorAll(".purchase-item");
+    const items = container.querySelectorAll(".purchase-item");
 
 
     if (items.length === 1) {
 
-        alert(
-            "At least one product is required."
-        );
+        alert("At least one product is required.");
 
         return;
     }
 
 
-    button
-        .closest(".purchase-item")
-        .remove();
+    button.closest(".purchase-item").remove();
 
-
-    // Product becomes available again
-    updateProductOptions();
-
-
-    // Update remove buttons
     updateRemoveButtons();
 
-
-    // Recalculate order total
     calculateOrderTotal();
 
 }
@@ -458,26 +559,18 @@ function removePurchaseItem(button) {
 // UPDATE REMOVE BUTTONS
 // =========================================
 
-
 function updateRemoveButtons() {
 
-    const items =
-        document.querySelectorAll(
-            ".purchase-item"
-        );
-
+    const items = document.querySelectorAll(".purchase-item");
 
     items.forEach(item => {
 
-        const button =
-            item.querySelector(
-                ".remove-purchase-item"
-            );
-
+        const button = item.querySelector(".remove-purchase-item");
 
         if (button) {
 
-            button.style.display = "flex";
+            button.style.display =
+                items.length === 1 ? "none" : "flex";
 
         }
 
@@ -487,197 +580,277 @@ function updateRemoveButtons() {
 
 
 // =========================================
-// PREVENT DUPLICATE PRODUCTS
+// LOAD PACKAGING OPTIONS
 // =========================================
 
+function updatePackagingOptions(item) {
 
-function updateProductOptions() {
+    const productSelect =
+        item.querySelector(".purchase-product-select");
 
-    const items =
-        document.querySelectorAll(
-            ".purchase-item"
-        );
+    const packagingSelect =
+        item.querySelector(".purchase-packaging-select");
 
+    const productInfo =
+        item.querySelector(".purchase-product-info");
 
-    const selectedProducts = [];
+    const unitLabel =
+        item.querySelector(".purchase-unit-label");
 
-
-    // -----------------------------------------
-    // FIND SELECTED PRODUCTS
-    // -----------------------------------------
-
-    items.forEach(item => {
-
-        const select =
-            item.querySelector(
-                'select[name="product_id[]"]'
-            );
+    const standardUnit =
+        item.querySelector(".purchase-standard-unit");
 
 
-        if (
-            select &&
-            select.value
-        ) {
+    const productId = productSelect.value;
 
-            selectedProducts.push(
-                select.value
-            );
 
-        }
+    packagingSelect.innerHTML = "";
+
+    packagingSelect.disabled = true;
+
+
+    if (!productId) {
+
+        packagingSelect.innerHTML =
+            '<option value="">Select product first</option>';
+
+        productInfo.textContent =
+            "Select a product to view its packaging options.";
+
+        unitLabel.textContent =
+            "Package size: Not selected";
+
+        standardUnit.textContent =
+            "Standard quantity";
+
+        calculateItem(item);
+
+        return;
+    }
+
+
+    const options = packagingData[productId] || [];
+
+
+    if (options.length === 0) {
+
+        packagingSelect.innerHTML =
+            '<option value="">No active packaging available</option>';
+
+        productInfo.textContent =
+            "No active packaging is set up for this product.";
+
+        unitLabel.textContent =
+            "Package size: Not available";
+
+        standardUnit.textContent =
+            "Standard quantity";
+
+        calculateItem(item);
+
+        return;
+    }
+
+
+    packagingSelect.innerHTML =
+        '<option value="">Select package type</option>';
+
+
+    options.forEach(packaging => {
+
+        const option = document.createElement("option");
+
+        option.value = packaging.id;
+
+        option.textContent =
+            packaging.name + " (" + packaging.size + ")";
+
+        option.dataset.size = packaging.size;
+
+        packagingSelect.appendChild(option);
 
     });
 
 
-    // -----------------------------------------
-    // DISABLE DUPLICATE PRODUCTS
-    // -----------------------------------------
-
-    items.forEach(item => {
-
-        const select =
-            item.querySelector(
-                'select[name="product_id[]"]'
-            );
+    packagingSelect.disabled = false;
 
 
-        if (!select) {
-            return;
+    const selectedProduct =
+        productSelect.options[productSelect.selectedIndex];
+
+    const unit = selectedProduct.dataset.unit || "piece";
+
+
+    productInfo.textContent =
+        options.length + " active packaging option(s) available.";
+
+    unitLabel.textContent =
+        "Choose a package size measured in " + unit + ".";
+
+    standardUnit.textContent =
+        "Standard quantity in " + unit;
+
+
+    calculateItem(item);
+
+}
+
+
+// =========================================
+// CALCULATE PURCHASE ITEM
+// =========================================
+
+function calculateItem(item) {
+
+    const packagingSelect =
+        item.querySelector(".purchase-packaging-select");
+
+    const packagesInput =
+        item.querySelector(".purchase-packages");
+
+    const priceInput =
+        item.querySelector(".purchase-package-price");
+
+    const unitLabel =
+        item.querySelector(".purchase-unit-label");
+
+    const standardUnit =
+        item.querySelector(".purchase-standard-unit");
+
+    const stockQuantity =
+        item.querySelector(".purchase-stock-quantity");
+
+    const itemTotal =
+        item.querySelector(".purchase-item-total");
+
+
+    const packages = parseFloat(packagesInput.value) || 0;
+
+    const packagePrice = parseFloat(priceInput.value) || 0;
+
+
+    const selectedOption =
+        packagingSelect.options[packagingSelect.selectedIndex];
+
+
+    let packageSize = 0;
+
+    let unit = "stock units";
+
+
+    if (
+        selectedOption &&
+        selectedOption.value &&
+        selectedOption.dataset.size
+    ) {
+
+        packageSize = parseFloat(selectedOption.dataset.size) || 0;
+
+
+        const productSelect =
+            item.querySelector(".purchase-product-select");
+
+        const selectedProduct =
+            productSelect.options[productSelect.selectedIndex];
+
+
+        if (selectedProduct && selectedProduct.dataset.unit) {
+
+            unit = selectedProduct.dataset.unit;
+
         }
 
-
-        const currentValue =
-            select.value;
+    }
 
 
-        Array.from(
-            select.options
-        ).forEach(option => {
+    // Calculate standard quantity.
+
+    const quantity = packages * packageSize;
 
 
-            // Keep placeholder available
-            if (!option.value) {
+    // Calculate package total.
 
-                option.disabled = false;
-
-                return;
-            }
+    const total = packages * packagePrice;
 
 
-            // Keep the product selected
-            // in this row available
+    if (packageSize > 0) {
 
-            if (
-                option.value ===
-                currentValue
-            ) {
+        unitLabel.textContent =
+            "1 package = " + packageSize + " " + unit;
 
-                option.disabled = false;
+        standardUnit.textContent =
+            "Total in " + unit;
 
-            } else {
+    } else {
 
-                option.disabled =
-                    selectedProducts.includes(
-                        option.value
-                    );
+        unitLabel.textContent =
+            "Package size: Not selected";
 
-            }
+        standardUnit.textContent =
+            "Standard quantity";
 
+    }
+
+
+    stockQuantity.textContent =
+        quantity.toLocaleString("en-KE", {
+            maximumFractionDigits: 6
         });
 
-    });
+
+    itemTotal.textContent = formatCurrency(total);
+
+
+    calculateOrderTotal();
 
 }
 
 
 // =========================================
-// PURCHASE CALCULATIONS
+// ATTACH CALCULATION EVENTS
 // =========================================
-
 
 function attachPurchaseCalculations(item) {
 
-    const quantityInput =
-        item.querySelector(
-            'input[name="quantity[]"]'
-        );
+    const productSelect =
+        item.querySelector(".purchase-product-select");
 
+    const packagingSelect =
+        item.querySelector(".purchase-packaging-select");
+
+    const packagesInput =
+        item.querySelector(".purchase-packages");
 
     const priceInput =
-        item.querySelector(
-            'input[name="buying_price[]"]'
-        );
+        item.querySelector(".purchase-package-price");
 
 
-    const productSelect =
-        item.querySelector(
-            'select[name="product_id[]"]'
-        );
+    productSelect.addEventListener("change", function () {
+
+        updatePackagingOptions(item);
+
+    });
 
 
-    // -----------------------------------------
-    // CALCULATE ITEM TOTAL
-    // -----------------------------------------
+    packagingSelect.addEventListener("change", function () {
 
-    function calculateItem() {
+        calculateItem(item);
 
-        const quantity =
-            parseFloat(
-                quantityInput.value
-            ) || 0;
+    });
 
 
-        const price =
-            parseFloat(
-                priceInput.value
-            ) || 0;
+    packagesInput.addEventListener("input", function () {
+
+        calculateItem(item);
+
+    });
 
 
-        const total =
-            quantity * price;
+    priceInput.addEventListener("input", function () {
 
+        calculateItem(item);
 
-        item.querySelector(
-            ".purchase-item-total"
-        ).textContent =
-            "KSh " +
-            total.toFixed(2);
-
-
-        calculateOrderTotal();
-
-    }
-
-
-    // Quantity calculation
-    quantityInput.addEventListener(
-        "input",
-        calculateItem
-    );
-
-
-    // Buying price calculation
-    priceInput.addEventListener(
-        "input",
-        calculateItem
-    );
-
-
-    // -----------------------------------------
-    // PRODUCT SELECTION
-    // -----------------------------------------
-
-    if (productSelect) {
-
-        productSelect.addEventListener(
-            "change",
-            function () {
-
-                updateProductOptions();
-
-            }
-        );
-
-    }
+    });
 
 }
 
@@ -686,44 +859,31 @@ function attachPurchaseCalculations(item) {
 // CALCULATE ORDER TOTAL
 // =========================================
 
-
 function calculateOrderTotal() {
 
     let total = 0;
 
 
-    document.querySelectorAll(
-        ".purchase-item"
-    ).forEach(item => {
+    document.querySelectorAll(".purchase-item").forEach(item => {
 
-
-        const quantity =
+        const packages =
             parseFloat(
-                item.querySelector(
-                    'input[name="quantity[]"]'
-                ).value
+                item.querySelector(".purchase-packages").value
             ) || 0;
-
 
         const price =
             parseFloat(
-                item.querySelector(
-                    'input[name="buying_price[]"]'
-                ).value
+                item.querySelector(".purchase-package-price").value
             ) || 0;
 
 
-        total +=
-            quantity * price;
+        total += packages * price;
 
     });
 
 
-    document.getElementById(
-        "orderTotal"
-    ).textContent =
-        "KSh " +
-        total.toFixed(2);
+    document.getElementById("orderTotal").textContent =
+        formatCurrency(total);
 
 }
 
@@ -732,167 +892,104 @@ function calculateOrderTotal() {
 // INITIALIZE PURCHASE ITEMS
 // =========================================
 
-
-document.querySelectorAll(
-    ".purchase-item"
-).forEach(item => {
+document.querySelectorAll(".purchase-item").forEach(item => {
 
     attachPurchaseCalculations(item);
 
-});
+    updatePackagingOptions(item);
 
+});
 
 updateRemoveButtons();
 
 
-// Initialize duplicate prevention
-updateProductOptions();
+// =========================================
+// ADD PRODUCT BUTTON
+// =========================================
+
+document.getElementById("addPurchaseItemButton")
+    .addEventListener("click", addPurchaseItem);
+
+
+// =========================================
+// REMOVE PRODUCT BUTTONS
+// =========================================
+
+document.getElementById("purchaseItems")
+    .addEventListener("click", function(event) {
+
+        const button = event.target.closest(".remove-purchase-item");
+
+        if (button) {
+
+            removePurchaseItem(button);
+
+        }
+
+    });
 
 
 // =========================================
 // SUPPLIER DETAILS PREVIEW
 // =========================================
 
-
 const supplierSelect =
-    document.getElementById(
-        "supplier_id"
-    );
-
+    document.getElementById("supplier_id");
 
 const supplierPreview =
-    document.getElementById(
-        "supplierPreview"
-    );
-
+    document.getElementById("supplierPreview");
 
 const previewSupplierName =
-    document.getElementById(
-        "previewSupplierName"
-    );
-
+    document.getElementById("previewSupplierName");
 
 const previewSupplierPhone =
-    document.getElementById(
-        "previewSupplierPhone"
-    );
-
+    document.getElementById("previewSupplierPhone");
 
 const previewSupplierEmail =
-    document.getElementById(
-        "previewSupplierEmail"
-    );
-
+    document.getElementById("previewSupplierEmail");
 
 const previewSupplierAddress =
-    document.getElementById(
-        "previewSupplierAddress"
-    );
-
+    document.getElementById("previewSupplierAddress");
 
 const previewSupplierKra =
-    document.getElementById(
-        "previewSupplierKra"
-    );
-
-
-// =========================================
-// SUPPLIER PREVIEW
-// =========================================
+    document.getElementById("previewSupplierKra");
 
 
 if (supplierSelect) {
 
-    supplierSelect.addEventListener(
-        "change",
-        function () {
+    supplierSelect.addEventListener("change", function() {
+
+        const selectedOption =
+            this.options[this.selectedIndex];
 
 
-            const selectedOption =
-                this.options[
-                    this.selectedIndex
-                ];
+        if (!this.value) {
 
+            supplierPreview.style.display = "none";
 
-            // ---------------------------------
-            // NO SUPPLIER SELECTED
-            // ---------------------------------
-
-            if (!this.value) {
-
-                if (supplierPreview) {
-
-                    supplierPreview.style.display =
-                        "none";
-
-                }
-
-                return;
-            }
-
-
-            // ---------------------------------
-            // SUPPLIER INFORMATION
-            // ---------------------------------
-
-            if (previewSupplierName) {
-
-                previewSupplierName.textContent =
-                    selectedOption.dataset.name ||
-                    "Supplier";
-
-            }
-
-
-            if (previewSupplierPhone) {
-
-                previewSupplierPhone.textContent =
-                    selectedOption.dataset.phone ||
-                    "Not provided";
-
-            }
-
-
-            if (previewSupplierEmail) {
-
-                previewSupplierEmail.textContent =
-                    selectedOption.dataset.email ||
-                    "Not provided";
-
-            }
-
-
-            if (previewSupplierAddress) {
-
-                previewSupplierAddress.textContent =
-                    selectedOption.dataset.address ||
-                    "Not provided";
-
-            }
-
-
-            if (previewSupplierKra) {
-
-                previewSupplierKra.textContent =
-                    selectedOption.dataset.kra ||
-                    "Not provided";
-
-            }
-
-
-            // ---------------------------------
-            // SHOW PREVIEW
-            // ---------------------------------
-
-            if (supplierPreview) {
-
-                supplierPreview.style.display =
-                    "block";
-
-            }
-
+            return;
         }
-    );
+
+
+        previewSupplierName.textContent =
+            selectedOption.dataset.name || "Supplier";
+
+        previewSupplierPhone.textContent =
+            selectedOption.dataset.phone || "Not provided";
+
+        previewSupplierEmail.textContent =
+            selectedOption.dataset.email || "Not provided";
+
+        previewSupplierAddress.textContent =
+            selectedOption.dataset.address || "Not provided";
+
+        previewSupplierKra.textContent =
+            selectedOption.dataset.kra || "Not provided";
+
+
+        supplierPreview.style.display = "block";
+
+    });
 
 }
 

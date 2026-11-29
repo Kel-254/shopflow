@@ -1,233 +1,97 @@
+
 {% extends "base.html" %}
 
-
-{% block title %}
-
-Lena MiniMart | Products & Stock
-
-{% endblock %}
-
+{% block title %}Lena MiniMart | Products & Stock{% endblock %}
 
 {% block content %}
 
-
-<!-- =========================================
-     BREADCRUMB
-========================================= -->
-
 <div class="page-breadcrumb">
-
-    <a href="{{ url_for('dashboard') }}">
-        Dashboard
-    </a>
-
-    <span>
-        /
-    </span>
-
-    <span>
-        Inventory
-    </span>
-
-    <span>
-        /
-    </span>
-
-    <strong>
-        Products & Stock
-    </strong>
-
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <span>/</span>
+    <span>Inventory</span>
+    <span>/</span>
+    <strong>Products</strong>
 </div>
 
-
-<!-- =========================================
-     HEADER
-========================================= -->
-
 <header class="dashboard-header">
-
     <div>
-
-        <h1>
-            Products & Stock
-        </h1>
-
-        <p>
-            Manage your shop inventory
-        </p>
-
+        <h1>Products</h1>
+        <p>Manage your products, prices and inventory overview.</p>
     </div>
-
 
     <div class="user-profile">
-
         <div class="user-avatar">
-
             {{ current_user.owner_name[0] | upper }}
-
         </div>
-
-
         <div>
-
-            <strong>
-                {{ current_user.owner_name }}
-            </strong>
-
-            <span>
-                {{ current_user.role | capitalize }}
-            </span>
-
+            <strong>{{ current_user.owner_name }}</strong>
+            <span>{{ current_user.role | capitalize }}</span>
         </div>
-
     </div>
-
 </header>
 
-
-<!-- =========================================
-     INVENTORY SUMMARY
-========================================= -->
-
+<!-- INVENTORY SUMMARY -->
 <section class="inventory-summary-section">
-
     <div class="inventory-summary">
 
-
-        <!-- TOTAL PRODUCTS -->
-
         <div class="inventory-stat">
-
-            <div class="inventory-stat-icon">
-                📦
-            </div>
-
+            <div class="inventory-stat-icon">📦</div>
             <div>
-
-                <span>
-                    Total Products
-                </span>
-
-                <strong>
-                    {{ total_products }}
-                </strong>
-
+                <span>Total Products</span>
+                <strong>{{ total_products }}</strong>
             </div>
-
         </div>
 
-
-        <!-- ITEMS IN STOCK -->
-
         <div class="inventory-stat">
-
-            <div class="inventory-stat-icon">
-                🧮
-            </div>
-
+            <div class="inventory-stat-icon">🛒</div>
             <div>
-
-                <span>
-                    Items in Stock
-                </span>
-
-                <strong>
-                    {{ total_items }}
-                </strong>
-
+                <span>Products Selling</span>
+                <strong>{{ selling_products }}</strong>
             </div>
-
         </div>
 
-
-        <!-- LOW STOCK -->
-
         <div class="inventory-stat">
-
-            <div class="inventory-stat-icon">
-                ⚠️
-            </div>
-
+            <div class="inventory-stat-icon">🏬</div>
             <div>
-
-                <span>
-                    Low Stock
-                </span>
-
-                <strong>
-                    {{ low_stock }}
-                </strong>
-
+                <span>Storage Only</span>
+                <strong>{{ storage_only }}</strong>
             </div>
-
         </div>
 
-
-        <!-- STOCK VALUE -->
-
         <div class="inventory-stat">
-
-            <div class="inventory-stat-icon">
-                💰
-            </div>
-
+            <div class="inventory-stat-icon">⚠️</div>
             <div>
-
-                <span>
-                    Stock Value
-                </span>
-
-                <strong>
-                    KSh {{ "%.2f"|format(stock_value) }}
-                </strong>
-
+                <span>Low Stock</span>
+                <strong>{{ low_stock }}</strong>
             </div>
-
         </div>
 
+        <div class="inventory-stat">
+            <div class="inventory-stat-icon">💰</div>
+            <div>
+                <span>Total Stock Value</span>
+                <strong>KSh {{ "%.2f"|format(stock_value) }}</strong>
+            </div>
+        </div>
 
     </div>
-
 </section>
 
-
-<!-- =========================================
-     PRODUCTS CARD
-========================================= -->
-
+<!-- PRODUCTS TABLE -->
 <section class="dashboard-card">
 
-
-    <!-- CARD HEADER -->
-
     <div class="card-header products-header">
-
         <div>
-
-            <h3>
-                Products & Stock
-            </h3>
-
-            <p>
-                Manage products available in your shop.
-            </p>
-
+            <h3>Product Catalogue</h3>
+            <p>View and manage your registered products.</p>
         </div>
 
-
-        <a
-            href="{{ url_for('add_product') }}"
-            class="primary-button"
-        >
-
+        <a href="{{ url_for('add_product') }}" class="primary-button">
             + Add Product
-
         </a>
-
     </div>
 
-
-    <!-- SEARCH -->
+    {% if products %}
 
     <div class="product-search">
 
@@ -235,330 +99,238 @@ Lena MiniMart | Products & Stock
             type="text"
             id="productSearch"
             placeholder="🔍 Search products..."
-            onkeyup="searchProducts()"
+            oninput="filterProducts()"
         >
+
+        <select id="stockFilter" onchange="filterProducts()">
+            <option value="all">All Products</option>
+            <option value="selling">Currently Selling</option>
+            <option value="storage">Storage Only</option>
+            <option value="low">Low Stock</option>
+            <option value="out">Out of Stock</option>
+        </select>
 
     </div>
 
+    <div id="noProductsMessage"
+         class="no-products-message"
+         hidden>
+        No products match your search or selected filter.
+    </div>
 
-    <!-- =========================================
-         PRODUCTS TABLE
-    ========================================= -->
+    <div class="products-table-wrapper">
 
-    {% if products %}
+        <table class="products-table">
 
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th>Buying Price</th>
+                    <th>Selling Price</th>
+                    <th>Storage</th>
+                    <th>Shop</th>
+                    <th>Total Stock</th>
+                    <th>Status</th>
+                    <th>Supplier</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
 
-        <!-- NO SEARCH RESULTS -->
+            <tbody id="productsTableBody">
 
-        <div
-            id="noProductsMessage"
-            class="no-products-message"
-            style="display: none;"
-        >
+                {% for product in products %}
 
-            No products found.
+                    {% if product.shop_quantity > 0
+                          and product.shop_quantity <= product.low_stock_level %}
 
-        </div>
+                        {% set product_status = "low" %}
 
+                    {% elif product.shop_quantity > 0 %}
 
-        <div class="products-table-wrapper">
+                        {% set product_status = "selling" %}
 
-            <table class="products-table">
+                    {% elif product.storage_quantity > 0 %}
 
+                        {% set product_status = "storage" %}
 
-                <!-- TABLE HEADER -->
+                    {% else %}
 
-                <thead>
+                        {% set product_status = "out" %}
 
-                    <tr>
+                    {% endif %}
 
-                        <th>
-                            Product
-                        </th>
-
-                        <th>
-                            Category
-                        </th>
-
-                        <th>
-                            Buying Price
-                        </th>
-
-                        <th>
-                            Selling Price
-                        </th>
-
-                        <th>
-                            Quantity
-                        </th>
-
-                        <th>
-                            Supplier
-                        </th>
-
-                        <th>
-                            Status
-                        </th>
-
-                        <th>
-                            Actions
-                        </th>
-
-                    </tr>
-
-                </thead>
-
-
-                <!-- TABLE BODY -->
-
-                <tbody id="productsTableBody">
-
-                    {% for product in products %}
-
-                    <tr>
-
-
-                        <!-- PRODUCT -->
+                    <tr data-status="{{ product_status }}">
 
                         <td>
+                            <strong>{{ product.name }}</strong>
+                        </td>
 
+                        <td>
+                            {% if product.product_type == "feed" %}
+                                Animal Feed
+                            {% elif product.product_type == "liquid" %}
+                                Liquid
+                            {% else %}
+                                General Goods
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            KSh {{ "%.2f"|format(product.buying_price or 0) }}
+                            <small class="unit-price-label">
+                                Per {{ product.stock_unit }}
+                            </small>
+                        </td>
+
+                        <td>
+                            KSh {{ "%.2f"|format(product.selling_price or 0) }}
+                            <small class="unit-price-label">
+                                Per {{ product.selling_unit }}
+                            </small>
+                        </td>
+
+                        <td>
                             <strong>
-                                {{ product.name }}
+                                {{ "%g"|format(product.storage_quantity) }}
+                                {{ product.stock_unit }}
                             </strong>
-
                         </td>
 
-
-                        <!-- CATEGORY -->
-
                         <td>
-
-                            {{ product.category or "—" }}
-
+                            <strong>
+                                {{ "%g"|format(product.shop_quantity) }}
+                                {{ product.stock_unit }}
+                            </strong>
                         </td>
 
-
-                        <!-- BUYING PRICE -->
-
                         <td>
-
-                            KSh
-                            {{ "%.2f"|format(product.buying_price) }}
-
+                            <strong>
+                                {{ "%g"|format(product.quantity) }}
+                                {{ product.stock_unit }}
+                            </strong>
                         </td>
 
-
-                        <!-- SELLING PRICE -->
-
                         <td>
-
-                            KSh
-                            {{ "%.2f"|format(product.selling_price) }}
-
-                        </td>
-
-
-                        <!-- QUANTITY -->
-
-                        <td>
-
-                            {{ product.quantity }}
-
-                        </td>
-
-
-                        <!-- SUPPLIER -->
-
-                        <td>
-
-                            {{ product.supplier or "—" }}
-
-                        </td>
-
-
-                        <!-- STATUS -->
-
-                        <td>
-
-                            {% if product.quantity <= product.low_stock_level %}
+                            {% if product_status == "low" %}
 
                                 <span class="stock-status low-stock">
-
                                     Low Stock
+                                </span>
 
+                            {% elif product_status == "selling" %}
+
+                                <span class="stock-status in-stock">
+                                    Selling
+                                </span>
+
+                            {% elif product_status == "storage" %}
+
+                                <span class="stock-status storage-status">
+                                    Storage Only
                                 </span>
 
                             {% else %}
 
-                                <span class="stock-status in-stock">
-
-                                    In Stock
-
+                                <span class="stock-status low-stock">
+                                    Out of Stock
                                 </span>
 
                             {% endif %}
-
                         </td>
 
-
-                        <!-- ACTIONS -->
+                        <td>
+                            {{ product.supplier or "—" }}
+                        </td>
 
                         <td>
-
                             <div class="product-actions">
 
                                 <a
-                                    href="{{ url_for(
-                                        'edit_product',
-                                        product_id=product.id
-                                    ) }}"
+                                    href="{{ url_for('edit_product', product_id=product.id) }}"
                                     class="edit-button"
                                 >
-
                                     ✏️ Edit
-
                                 </a>
 
                             </div>
-
                         </td>
-
 
                     </tr>
 
-                    {% endfor %}
+                {% endfor %}
 
-                </tbody>
+            </tbody>
 
-            </table>
+        </table>
 
-        </div>
-
+    </div>
 
     {% else %}
 
+    <div class="no-products-message">
+        <div class="no-products-icon">📦</div>
 
-        <!-- =========================================
-             NO PRODUCTS
-        ========================================= -->
+        <h3>No Products Yet</h3>
 
-        <div class="no-products-message">
+        <p>
+            Add your first product to start managing your inventory.
+        </p>
 
-            <div class="no-products-icon">
-                📦
-            </div>
-
-            <h3>
-                No Products Yet
-            </h3>
-
-            <p>
-                Add your first product to start managing your inventory.
-            </p>
-
-
-            <a
-                href="{{ url_for('add_product') }}"
-                class="primary-button"
-            >
-
-                + Add Product
-
-            </a>
-
-        </div>
-
+        <a href="{{ url_for('add_product') }}" class="primary-button">
+            + Add Product
+        </a>
+    </div>
 
     {% endif %}
 
-
 </section>
 
-
-<!-- =========================================
-     PRODUCT SEARCH JAVASCRIPT
-========================================= -->
-
 <script>
+function filterProducts() {
 
-    function searchProducts() {
+    const searchInput = document.getElementById("productSearch");
+    const stockFilter = document.getElementById("stockFilter");
+    const tableBody = document.getElementById("productsTableBody");
+    const noProductsMessage = document.getElementById("noProductsMessage");
 
-        const input =
-            document.getElementById("productSearch");
-
-
-        const filter =
-            input.value.toLowerCase();
-
-
-        const tableBody =
-            document.getElementById("productsTableBody");
-
-
-        const noProductsMessage =
-            document.getElementById("noProductsMessage");
-
-
-        if (!tableBody) {
-
-            return;
-
-        }
-
-
-        const rows =
-            tableBody.getElementsByTagName("tr");
-
-
-        let visibleRows = 0;
-
-
-        for (
-            let i = 0;
-            i < rows.length;
-            i++
-        ) {
-
-            const rowText =
-                rows[i].textContent.toLowerCase();
-
-
-            if (
-                rowText.includes(filter)
-            ) {
-
-                rows[i].style.display = "";
-
-                visibleRows++;
-
-            } else {
-
-                rows[i].style.display = "none";
-
-            }
-
-        }
-
-
-        if (noProductsMessage) {
-
-            if (visibleRows === 0) {
-
-                noProductsMessage.style.display =
-                    "block";
-
-            } else {
-
-                noProductsMessage.style.display =
-                    "none";
-
-            }
-
-        }
-
+    if (!searchInput || !stockFilter || !tableBody) {
+        return;
     }
 
-</script>
+    const searchValue = searchInput.value.toLowerCase().trim();
+    const selectedStatus = stockFilter.value;
 
+    const rows = tableBody.querySelectorAll("tr");
+
+    let visibleRows = 0;
+
+    rows.forEach(row => {
+
+        const rowText = row.textContent.toLowerCase();
+        const rowStatus = row.dataset.status;
+
+        const matchesSearch = rowText.includes(searchValue);
+
+        const matchesStatus =
+            selectedStatus === "all" ||
+            rowStatus === selectedStatus;
+
+        const visible = matchesSearch && matchesStatus;
+
+        row.hidden = !visible;
+
+        if (visible) {
+            visibleRows++;
+        }
+
+    });
+
+    if (noProductsMessage) {
+        noProductsMessage.hidden = visibleRows !== 0;
+    }
+
+}
+</script>
 
 {% endblock %}

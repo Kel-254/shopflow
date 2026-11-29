@@ -85,6 +85,12 @@
                    Products & Stock
                 </a>
 
+                <a href="{{ url_for('stock_operations') }}"
+                   class="nav-item {% if request.endpoint == 'stock_operations' %}active{% endif %}">
+                   <span>🏪</span>
+                    Stock Operations
+                </a>
+
                 <a href="{{ url_for('stock_history') }}"
                    class="nav-item {% if request.endpoint == 'stock_history' %}active{% endif %}">
                    <span>📋</span>
