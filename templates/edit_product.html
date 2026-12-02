@@ -244,13 +244,11 @@
         </section>
 
         <!-- PURCHASE PACKAGING -->
-
         <section class="selling-options-section">
-            <h3>Purchase Packaging Sizes</h3>
+            <h3>Purchase Packaging Options</h3>
 
             <p class="form-help">
-                Enter the sizes supplied by your suppliers.
-                Package descriptions are generated automatically.
+                Manage stock quantities under Stock Operations.
             </p>
 
             <div id="existingPackagingContainer">
@@ -264,50 +262,53 @@
                            value="{{ packaging.id }}">
 
                     <div class="form-group">
-                        <label>Purchase Size</label>
+                        <label>Package Name</label>
+                        <input type="text"
+                               name="existing_package_name[]"
+                               value="{{ packaging.package_name }}"
+                               maxlength="100"
+                               required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Package Size ({{ product.stock_unit }})</label>
                         <input type="number"
                                name="existing_package_size[]"
                                value="{{ packaging.package_size }}"
                                min="0.000001"
-                               step="0.001"
+                               step="0.000001"
                                {% if packaging.total_packages|float > 0 %}readonly{% endif %}
                                required>
                     </div>
 
                     <div class="form-group">
-                        <label>Stock Measurement</label>
+                        <label>Storage Packages</label>
                         <input type="text"
-                               value="{{ product.stock_unit }}"
+                               value="{{ packaging.storage_packages }}"
                                readonly>
                     </div>
 
                     <div class="form-group">
-                        <label>Current Package Stock</label>
+                        <label>Shop Packages</label>
                         <input type="text"
-                               value="{{ packaging.total_packages }}"
+                               value="{{ packaging.shop_packages }}"
                                readonly>
                     </div>
 
                     <div class="form-group">
                         <label class="packaging-active-label">
-                            <input type="checkbox"
-                                   name="active_packaging_ids[]"
-                                   value="{{ packaging.id }}"
-                                   {% if packaging.is_active %}checked{% endif %}>
+                        <input type="checkbox"
+                               name="active_packaging_ids[]"
+                               value="{{ packaging.id }}"
+                               {% if packaging.is_active %}checked{% endif %}>
                             Active
                         </label>
                     </div>
 
-                    {% if packaging.total_packages|float > 0 %}
-                    <small class="form-help">
-                        Size cannot be changed while stock exists.
-                    </small>
-                    {% endif %}
-
                 </div>
 
                 {% else %}
-                <p class="form-help">No purchase sizes configured.</p>
+                <p class="form-help">No purchase packaging configured yet.</p>
                 {% endfor %}
 
             </div>
@@ -317,7 +318,7 @@
             <button type="button"
                     id="addNewPackaging"
                     class="secondary-button">
-                + Add Purchase Size
+                + Add Purchase Packaging
             </button>
         </section>
 
@@ -461,8 +462,7 @@ document.addEventListener("DOMContentLoaded", function () {
             newSellingContainer.appendChild(row);
         });
 
-
-    // ADD PURCHASE SIZE
+    // ADD PURCHASE PACKAGING
 
     const newPackagingContainer =
         document.getElementById("newPackagingContainer");
@@ -471,28 +471,33 @@ document.addEventListener("DOMContentLoaded", function () {
         .addEventListener("click", function () {
 
             const row = document.createElement("div");
+
             row.className = "selling-option-row new-packaging-row";
 
             row.innerHTML = `
                 <div class="form-group">
-                    <label>Purchase Size (${stockUnit})</label>
-                    <input type="number"
-                           name="purchase_package_size[]"
-                           min="0.000001"
-                           step="0.001"
-                           placeholder="e.g. 90"
+                    <label>Package Name</label>
+                    <input type="text"
+                           name="purchase_package_name[]"
+                           maxlength="100"
+                           placeholder="e.g. 90kg bag, Large carton"
                            required>
                 </div>
 
                 <div class="form-group">
-                    <label>Stock Measurement</label>
-                    <input type="text" value="${stockUnit}" readonly>
+                    <label>Package Size (${stockUnit})</label>
+                    <input type="number"
+                           name="purchase_package_size[]"
+                           min="0.000001"
+                           step="0.000001"
+                           placeholder="e.g. 90"
+                           required>
                 </div>
 
                 <button type="button" class="remove-option-button">
                     Remove
                 </button>
-            `;
+           `;
 
             row.querySelector(".remove-option-button")
                 .addEventListener("click", () => row.remove());
@@ -570,67 +575,82 @@ document.addEventListener("DOMContentLoaded", function () {
             usedLabels.add(label);
         }
 
+        // PURCHASE PACKAGING VALIDATION
 
-        // PURCHASE SIZE VALIDATION
-
-        const existingSizes = [
-            ...form.querySelectorAll(
-                'input[name="existing_package_size[]"]'
-            )
+        const existingRows = [
+            ...form.querySelectorAll(".existing-packaging-row")
         ];
 
-        const newSizes = [
-            ...form.querySelectorAll(
-                'input[name="purchase_package_size[]"]'
-            )
+        const newRows = [
+            ...form.querySelectorAll(".new-packaging-row")
         ];
 
-        const activeSizes = new Set();
+        const usedPackageNames = new Set();
 
-        for (const input of existingSizes) {
+        // Validate existing packaging.
+        for (const row of existingRows) {
 
-            const size = Number(input.value);
+            const name = row.querySelector(
+                'input[name="existing_package_name[]"]'
+            ).value.trim();
 
-            if (!Number.isFinite(size) || size <= 0) {
-                event.preventDefault();
-                alert("Enter valid existing purchase sizes.");
-                return;
-            }
-
-            const row = input.closest(".existing-packaging-row");
-
-            const checkbox = row.querySelector(
-                'input[name="active_packaging_ids[]"]'
+            const size = Number(
+                row.querySelector(
+                    'input[name="existing_package_size[]"]'
+                ).value
             );
 
-            if (!checkbox.checked) continue;
+            const active = row.querySelector(
+                'input[name="active_packaging_ids[]"]'
+            ).checked;
 
-            if (activeSizes.has(size)) {
+            if (!name || !Number.isFinite(size) || size <= 0) {
                 event.preventDefault();
-                alert("Active purchase sizes must be unique.");
+                alert("Enter a valid package name and size.");
                 return;
             }
 
-            activeSizes.add(size);
+            if (!active) continue;
+
+            const normalizedName = name.toLowerCase();
+
+            if (usedPackageNames.has(normalizedName)) {
+                event.preventDefault();
+                alert("Active packaging names must be unique.");
+                return;
+            }
+
+            usedPackageNames.add(normalizedName);
         }
 
-        for (const input of newSizes) {
+        // Validate new packaging.
+        for (const row of newRows) {
 
-            const size = Number(input.value);
+            const name = row.querySelector(
+                'input[name="purchase_package_name[]"]'
+            ).value.trim();
 
-            if (!Number.isFinite(size) || size <= 0) {
+            const size = Number(
+                row.querySelector(
+                    'input[name="purchase_package_size[]"]'
+                ).value
+            );
+
+            if (!name || !Number.isFinite(size) || size <= 0) {
                 event.preventDefault();
-                alert("Enter a valid purchase size.");
+                alert("Enter a valid name and size for every new package.");
                 return;
             }
 
-            if (activeSizes.has(size)) {
+            const normalizedName = name.toLowerCase();
+
+            if (usedPackageNames.has(normalizedName)) {
                 event.preventDefault();
-                alert("This purchase size already exists.");
+                alert("Packaging names must be unique.");
                 return;
             }
 
-            activeSizes.add(size);
+            usedPackageNames.add(normalizedName);
         }
 
     });

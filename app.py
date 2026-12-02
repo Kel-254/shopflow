@@ -47,6 +47,19 @@ app.config["WTF_CSRF_TIME_LIMIT"] = 3600
 
 # Protect Flask-WTF forms
 csrf = CSRFProtect(app)
+@app.errorhandler(400)
+def handle_bad_request(error):
+    app.logger.error(
+        "CSRF DEBUG | Path: %s | Content-Type: %s | Form fields: %s | Token present: %s",
+        request.path,
+        request.content_type,
+        list(request.form.keys()),
+        bool(request.form.get("csrf_token"))
+    )
+
+    app.logger.error("HTTP 400 ERROR: %s", error.description)
+
+    return error.description, 400
 
 # Protect against repeated login attempts
 limiter = Limiter(
@@ -291,11 +304,13 @@ class ProductSellingOption(db.Model):
     def __repr__(self):
         return f"<ProductSellingOption {self.unit_label}>"
 
-
 class ProductContainerStock(db.Model):
     __tablename__ = "product_container_stock"
 
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
 
     product_id = db.Column(
         db.Integer,
@@ -303,8 +318,23 @@ class ProductContainerStock(db.Model):
         nullable=False
     )
 
-    container_name = db.Column(db.String(50), nullable=False)
-    container_size = db.Column(db.Float, nullable=False)
+    # Identifies the exact configured packaging option.
+    # Nullable to preserve older records whose identity is unknown.
+    packaging_id = db.Column(
+        db.Integer,
+        db.ForeignKey("product_packaging.id"),
+        nullable=True
+    )
+
+    container_name = db.Column(
+        db.String(100),
+        nullable=False
+    )
+
+    container_size = db.Column(
+        db.Float,
+        nullable=False
+    )
 
     location = db.Column(
         db.String(20),
@@ -312,25 +342,42 @@ class ProductContainerStock(db.Model):
         default="storage"
     )
 
-    quantity = db.Column(db.Integer, nullable=False, default=0)
+    quantity = db.Column(
+        db.Integer,
+        nullable=False,
+        default=0
+    )
 
     product = db.relationship(
         "Product",
-        backref=db.backref("container_stocks", lazy=True)
+        backref=db.backref(
+            "container_stocks",
+            lazy=True
+        )
+    )
+
+    packaging = db.relationship(
+        "ProductPackaging",
+        backref=db.backref(
+            "container_stocks",
+            lazy=True
+        )
     )
 
     __table_args__ = (
         db.UniqueConstraint(
             "product_id",
-            "container_size",
+            "packaging_id",
             "location",
-            name="unique_product_container_size_location"
+            name="unique_product_packaging_location"
         ),
     )
 
     def __repr__(self):
-        return f"<ProductContainerStock {self.container_name}: {self.quantity}>"
-
+        return (
+            f"<ProductContainerStock "
+            f"{self.container_name}: {self.quantity}>"
+        )
 
 class ProductPhysicalCount(db.Model):
     __tablename__ = "product_physical_count"
@@ -348,6 +395,12 @@ class ProductPhysicalCount(db.Model):
         db.Integer,
         db.ForeignKey("product.id"),
         nullable=False
+    )
+
+    packaging_id = db.Column(
+        db.Integer,
+        db.ForeignKey("product_packaging.id"),
+        nullable=True
     )
 
     shop_id = db.Column(
@@ -390,6 +443,7 @@ class ProductPhysicalCount(db.Model):
     )
 
     product = db.relationship("Product")
+    packaging = db.relationship("ProductPackaging")
 
 
 class ProductPackaging(db.Model):
@@ -1661,7 +1715,6 @@ def reports():
         daily_sales=daily_sales
     )
 
-
 @app.route("/products/<int:product_id>/transfer-to-shop", methods=["POST"])
 @login_required
 def transfer_stock_to_shop(product_id):
@@ -1672,13 +1725,22 @@ def transfer_stock_to_shop(product_id):
     ).first_or_404()
 
     try:
-        if product.product_type in ["feed", "liquid"]:
+        product_type = (product.product_type or "general").lower()
+
+        # -----------------------------------------
+        # 1. GET THE SELECTED PACKAGE INFORMATION
+        # -----------------------------------------
+        if product_type in ["feed", "liquid"]:
+
             packaging_id = request.form.get("packaging_id", type=int)
             packages = request.form.get("packages", type=int)
 
             if not packaging_id or not packages or packages <= 0:
-                flash("Select a package size and enter a valid quantity.", "danger")
-                return redirect(url_for("products"))
+                flash(
+                    "Select a package size and enter a valid quantity.",
+                    "danger"
+                )
+                return redirect(url_for("stock_operations"))
 
             packaging = ProductPackaging.query.filter_by(
                 id=packaging_id,
@@ -1688,43 +1750,75 @@ def transfer_stock_to_shop(product_id):
 
             if not packaging:
                 flash("Invalid or inactive package size.", "danger")
-                return redirect(url_for("products"))
+                return redirect(url_for("stock_operations"))
 
-            package_size = packaging.package_size
+            package_size = float(packaging.package_size)
             container_name = packaging.package_name
 
+            # ProductPackaging is the authority for packaged products.
+            available_packages = float(
+                packaging.storage_packages or 0
+            )
+
+            if available_packages < packages:
+                flash(
+                    f"Only {available_packages:g} {container_name} "
+                    "available in Storage.",
+                    "danger"
+                )
+                return redirect(url_for("stock_operations"))
+
         else:
+            # General products are tracked as individual pieces.
             packages = request.form.get("packages", type=int)
 
             if not packages or packages <= 0:
-                flash("Enter a valid number of pieces.", "danger")
-                return redirect(url_for("products"))
+                flash(
+                    "Enter a valid number of pieces.",
+                    "danger"
+                )
+                return redirect(url_for("stock_operations"))
 
             packaging = None
             package_size = 1.0
             container_name = "Pieces"
 
+        # -----------------------------------------
+        # 2. CALCULATE TRANSFER QUANTITY
+        # -----------------------------------------
         quantity_to_transfer = packages * package_size
 
+        if float(product.storage_quantity or 0) < quantity_to_transfer:
+            flash(
+                "Insufficient Storage quantity for this transfer.",
+                "danger"
+            )
+            return redirect(url_for("stock_operations"))
+
+        # -----------------------------------------
+        # 3. GET OR CREATE CONTAINER STOCK RECORDS
+        # -----------------------------------------
         storage_stock = ProductContainerStock.query.filter_by(
             product_id=product.id,
             container_size=package_size,
             location="storage"
         ).first()
 
-        if not storage_stock or storage_stock.quantity < packages:
-            flash("Not enough full packages available in Storage.", "danger")
-            return redirect(url_for("products"))
-
-        if product.storage_quantity < quantity_to_transfer:
-            flash("Insufficient Storage quantity for this transfer.", "danger")
-            return redirect(url_for("products"))
-
         shop_stock = ProductContainerStock.query.filter_by(
             product_id=product.id,
             container_size=package_size,
             location="shop"
         ).first()
+
+        if not storage_stock:
+            storage_stock = ProductContainerStock(
+                product_id=product.id,
+                container_name=container_name,
+                container_size=package_size,
+                location="storage",
+                quantity=0
+            )
+            db.session.add(storage_stock)
 
         if not shop_stock:
             shop_stock = ProductContainerStock(
@@ -1738,30 +1832,61 @@ def transfer_stock_to_shop(product_id):
 
         previous_quantity = float(product.storage_quantity or 0)
 
-        # Update ProductContainerStock package counts
-        storage_stock.quantity -= packages
-        shop_stock.quantity += packages
-
-        # Synchronize ProductPackaging package counts
+        # -----------------------------------------
+        # 4. UPDATE PACKAGE COUNTS
+        # -----------------------------------------
         if packaging:
-            packaging.storage_packages = max(
-                0,
-                float(packaging.storage_packages or 0) - packages
+            # Deduct from the selected package option.
+            packaging.storage_packages = (
+                available_packages - packages
             )
 
             packaging.shop_packages = (
                 float(packaging.shop_packages or 0) + packages
             )
 
-        # Update product quantities
-        product.storage_quantity -= quantity_to_transfer
-        product.shop_quantity += quantity_to_transfer
+            # Synchronize container records with packaging.
+            # Package counts are whole unopened packages.
+            storage_stock.quantity = int(round(
+                packaging.storage_packages
+            ))
+
+            shop_stock.quantity = int(round(
+                packaging.shop_packages
+            ))
+
+        else:
+            # General products use container stock directly.
+            if storage_stock.quantity < packages:
+                flash(
+                    "Not enough individual pieces available in Storage.",
+                    "danger"
+                )
+                return redirect(url_for("stock_operations"))
+
+            storage_stock.quantity -= packages
+            shop_stock.quantity += packages
+
+        # -----------------------------------------
+        # 5. UPDATE PRODUCT STOCK BALANCES
+        # -----------------------------------------
+        product.storage_quantity = (
+            float(product.storage_quantity or 0)
+            - quantity_to_transfer
+        )
+
+        product.shop_quantity = (
+            float(product.shop_quantity or 0)
+            + quantity_to_transfer
+        )
 
         product.quantity = (
             product.storage_quantity + product.shop_quantity
         )
 
-        # Record the transfer
+        # -----------------------------------------
+        # 6. RECORD STOCK MOVEMENT
+        # -----------------------------------------
         movement = StockMovement(
             movement_type="Transfer",
             quantity=quantity_to_transfer,
@@ -1779,6 +1904,8 @@ def transfer_stock_to_shop(product_id):
         )
 
         db.session.add(movement)
+
+        # Commit all stock changes together.
         db.session.commit()
 
         flash(
@@ -1789,9 +1916,13 @@ def transfer_stock_to_shop(product_id):
 
     except Exception:
         db.session.rollback()
-        flash("Transfer failed. Please try again.", "danger")
+        app.logger.exception("Stock transfer failed for product %s", product_id)
+        flash(
+            "Transfer failed. Please check the application logs.",
+            "danger"
+        )
 
-    return redirect(url_for("products"))
+    return redirect(url_for("stock_operations"))
 
 
 @app.route("/products")
@@ -1873,7 +2004,6 @@ def products():
         physical_counts=physical_counts
     )
 
-
 @app.route(
     "/products/<int:product_id>/physical-count",
     methods=["POST"]
@@ -1888,14 +2018,12 @@ def record_physical_count(product_id):
 
     location = request.form.get("location", "").strip().lower()
     raw_count = request.form.get("physical_count", "").strip()
-    packaging_id = request.form.get("packaging_id", "").strip()
+    raw_packaging_id = request.form.get("packaging_id", "").strip()
 
-    # Validate location
     if location not in ["storage", "shop"]:
         flash("Invalid stock location.", "danger")
-        return redirect(url_for("products"))
+        return redirect(url_for("stock_operations"))
 
-    # Validate physical count
     try:
         physical_count = int(raw_count)
 
@@ -1904,75 +2032,64 @@ def record_physical_count(product_id):
 
     except (ValueError, TypeError):
         flash("Enter a valid whole-number physical count.", "danger")
-        return redirect(url_for("products"))
+        return redirect(url_for("stock_operations"))
 
     product_type = (product.product_type or "general").lower()
 
-    # Animal feeds are counted as bags in Storage only.
-    if product_type == "feed" and location != "storage":
-        flash(
-            "Animal feed in the Shop is tracked by kilograms, not bag counts.",
-            "warning"
-        )
-        return redirect(url_for("products"))
+    packaging = None
 
-    # Determine package details.
     if product_type == "general":
-
         package_name = "Pieces"
         package_size = 1.0
 
-    else:
+        system_container = ProductContainerStock.query.filter_by(
+            product_id=product.id,
+            packaging_id=None,
+            location=location
+        ).first()
 
+    else:
         try:
-            packaging_id = int(packaging_id)
+            packaging_id = int(raw_packaging_id)
         except (ValueError, TypeError):
             flash("Select a valid package size.", "danger")
-            return redirect(url_for("products"))
+            return redirect(url_for("stock_operations"))
 
         packaging = ProductPackaging.query.filter_by(
             id=packaging_id,
             product_id=product.id,
             is_active=True
         ).first()
+
         if not packaging:
             flash("The selected package option was not found.", "danger")
-            return redirect(url_for("products"))
+            return redirect(url_for("stock_operations"))
 
-        # Validate package size
-        try:
-            package_size = float(packaging.package_size)
+        package_size = float(packaging.package_size)
 
-            if not math.isfinite(package_size) or package_size <= 0:
-                raise ValueError
-
-        except (ValueError, TypeError):
+        if not math.isfinite(package_size) or package_size <= 0:
             flash("The selected package has an invalid size.", "danger")
-            return redirect(url_for("products"))
+            return redirect(url_for("stock_operations"))
 
         package_name = packaging.package_name
 
-    # Find the existing system package count at this location.
-    system_container = ProductContainerStock.query.filter_by(
-        product_id=product.id,
-        container_size=package_size,
-        location=location
-    ).first()
+        system_container = ProductContainerStock.query.filter_by(
+            product_id=product.id,
+            packaging_id=packaging.id,
+            location=location
+        ).first()
 
     system_packages = (
         system_container.quantity if system_container else 0
     )
 
-    # Calculate the physical and system quantities represented
-    # by this package size.
     physical_quantity = physical_count * package_size
     system_quantity = system_packages * package_size
-
     difference = physical_quantity - system_quantity
 
-    # Save a dated physical-count record.
     count_record = ProductPhysicalCount(
         product_id=product.id,
+        packaging_id=packaging.id if packaging else None,
         shop_id=current_user.shop_id,
         counted_by=current_user.id,
         location=location,
@@ -1984,8 +2101,18 @@ def record_physical_count(product_id):
         difference=difference
     )
 
-    db.session.add(count_record)
-    db.session.commit()
+    try:
+        db.session.add(count_record)
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception(
+            "Physical count recording failed for product %s",
+            product.id
+        )
+        flash("Unable to record the physical count.", "danger")
+        return redirect(url_for("stock_operations"))
 
     if difference > 0:
         result = "surplus"
@@ -1995,7 +2122,7 @@ def record_physical_count(product_id):
         result = "matches"
 
     flash(
-        f"{product.name}: physical count recorded successfully. "
+        f"{product.name}: physical count recorded. "
         f"Result: {result}. Difference: {difference:g} "
         f"{product.stock_unit}. Inventory was not changed.",
         "success"
@@ -2039,10 +2166,17 @@ def add_product():
 
     if request.method == "POST":
         try:
+            # ---------------------------------
+            # 1. BASIC PRODUCT DETAILS
+            # ---------------------------------
+
             name = request.form.get("name", "").strip()
             category = request.form.get("category", "").strip()
             supplier = request.form.get("supplier", "").strip()
             product_type = request.form.get("product_type", "general")
+
+            if not name or not category:
+                raise ValueError("Product name and category are required.")
 
             buying_price = float(request.form.get("buying_price", ""))
             selling_price = float(request.form.get("selling_price", ""))
@@ -2054,30 +2188,32 @@ def add_product():
                 )
             )
 
-            bag_size = None
-            can_size = None
-
             if product_type == "feed":
-                bag_size = float(request.form.get("bag_size", ""))
                 stock_unit = "kg"
                 selling_unit = "kg"
+                bag_size = float(request.form.get("bag_size", ""))
+                can_size = None
+
+                if not math.isfinite(bag_size) or bag_size <= 0:
+                    raise ValueError("Reference bag weight must be greater than zero.")
 
             elif product_type == "liquid":
-                can_size = float(request.form.get("can_size", ""))
                 stock_unit = "litre"
                 selling_unit = "litre"
+                can_size = float(request.form.get("can_size", ""))
+                bag_size = None
+
+                if not math.isfinite(can_size) or can_size <= 0:
+                    raise ValueError("Reference can capacity must be greater than zero.")
 
             elif product_type == "general":
                 stock_unit = "piece"
                 selling_unit = "piece"
+                bag_size = None
+                can_size = None
 
             else:
                 raise ValueError("Please select a valid product type.")
-
-            if not name or not category:
-                raise ValueError(
-                    "Product name and category are required."
-                )
 
             numeric_values = [
                 buying_price,
@@ -2085,28 +2221,14 @@ def add_product():
                 low_stock_level
             ]
 
-            if not all(math.isfinite(v) for v in numeric_values):
+            if not all(math.isfinite(value) for value in numeric_values):
                 raise ValueError("Please enter valid numerical values.")
 
-            if any(v < 0 for v in numeric_values):
-                raise ValueError(
-                    "Prices and quantities cannot be negative."
-                )
-
-            if product_type == "feed":
-                if not math.isfinite(bag_size) or bag_size <= 0:
-                    raise ValueError(
-                        "Bag weight must be greater than zero."
-                    )
-
-            if product_type == "liquid":
-                if not math.isfinite(can_size) or can_size <= 0:
-                    raise ValueError(
-                        "Can capacity must be greater than zero."
-                    )
+            if any(value < 0 for value in numeric_values):
+                raise ValueError("Prices and stock alert levels cannot be negative.")
 
             # ---------------------------------
-            # ADDITIONAL SELLING MEASUREMENTS
+            # 2. ADDITIONAL SELLING OPTIONS
             # ---------------------------------
 
             option_labels = request.form.getlist("option_label[]")
@@ -2118,12 +2240,10 @@ def add_product():
                 == len(option_quantities)
                 == len(option_prices)
             ):
-                raise ValueError(
-                    "Please check the additional selling measurements."
-                )
+                raise ValueError("Invalid selling option information.")
 
             selling_options = []
-            used_labels = set()
+            used_selling_labels = set()
 
             for label, quantity, price in zip(
                 option_labels,
@@ -2139,194 +2259,150 @@ def add_product():
 
                 if not label or not quantity or not price:
                     raise ValueError(
-                        "Complete every selling measurement row."
+                        "Complete all fields for each selling option."
                     )
 
-                stock_quantity = float(quantity)
-                option_price = float(price)
+                quantity = float(quantity)
+                price = float(price)
 
                 if (
-                    not math.isfinite(stock_quantity)
-                    or not math.isfinite(option_price)
+                    not math.isfinite(quantity)
+                    or not math.isfinite(price)
+                    or quantity <= 0
+                    or price < 0
                 ):
-                    raise ValueError(
-                        "Selling measurements must contain valid numbers."
-                    )
+                    raise ValueError("Enter valid selling option quantities and prices.")
 
-                if stock_quantity <= 0 or option_price < 0:
-                    raise ValueError(
-                        "Measurement quantities must be positive "
-                        "and prices cannot be negative."
-                    )
+                # Convert numeric labels into readable unit labels.
+                try:
+                    numeric_label = float(label)
+                    if math.isfinite(numeric_label):
+                        label = f"{label} {selling_unit}"
+                except ValueError:
+                    pass
 
-                normalized_label = label.casefold()
+                label_key = label.lower()
 
-                if normalized_label in used_labels:
-                    raise ValueError(
-                        "Each selling measurement must have a unique name."
-                    )
+                if label_key in used_selling_labels:
+                    raise ValueError("Selling option names must be unique.")
 
-                used_labels.add(normalized_label)
-
-                if label.replace(".", "", 1).isdigit():
-                    size = float(label)
-
-                    if product_type == "feed":
-                        label = f"{size:g} kg Bag"
-
-                    elif product_type == "liquid":
-                        label = f"{size:g} Litre Container"
-
-                    else:
-                        label = f"{size:g} Pieces"
+                used_selling_labels.add(label_key)
 
                 selling_options.append({
-                    "unit_label": label,
-                    "stock_quantity": stock_quantity,
-                    "selling_price": option_price
+                    "label": label,
+                    "quantity": quantity,
+                    "price": price
                 })
 
             # ---------------------------------
-            # PURCHASE PACKAGING AND OPENING STOCK
+            # 3. PURCHASE PACKAGING OPTIONS
             # ---------------------------------
 
-            package_sizes = request.form.getlist(
-                "purchase_package_size[]"
-            )
-
+            package_names = request.form.getlist("purchase_package_name[]")
+            package_sizes = request.form.getlist("purchase_package_size[]")
             storage_counts = request.form.getlist(
                 "purchase_storage_packages[]"
             )
-
             shop_counts = request.form.getlist(
                 "purchase_shop_packages[]"
             )
 
             if not (
-                len(package_sizes)
+                len(package_names)
+                == len(package_sizes)
                 == len(storage_counts)
                 == len(shop_counts)
             ):
-                raise ValueError(
-                    "Please check your purchase packaging rows."
-                )
+                raise ValueError("Invalid purchase packaging information.")
 
             purchase_packaging = []
-            used_package_sizes = []
+            used_package_names = set()
 
-            for size, storage_count, shop_count in zip(
+            for package_name, size, storage_count, shop_count in zip(
+                package_names,
                 package_sizes,
                 storage_counts,
                 shop_counts
             ):
+                package_name = package_name.strip()
                 size = size.strip()
                 storage_count = storage_count.strip()
                 shop_count = shop_count.strip()
 
-                if not storage_count or not shop_count:
-                    raise ValueError(
-                        "Enter the package counts for Storage and Shop."
-                    )
-
-                storage_value = float(storage_count)
-                shop_value = float(shop_count)
-
-                if (
-                    not math.isfinite(storage_value)
-                    or not math.isfinite(shop_value)
-                ):
-                    raise ValueError(
-                        "Package counts must be valid whole numbers."
-                    )
-
-                if (
-                    not storage_value.is_integer()
-                    or not shop_value.is_integer()
-                ):
-                    raise ValueError(
-                        "Package counts must be whole numbers."
-                    )
-
-                storage_packages = int(storage_value)
-                shop_packages = int(shop_value)
-
-                if storage_packages < 0 or shop_packages < 0:
-                    raise ValueError(
-                        "Package counts cannot be negative."
-                    )
-
-                # Empty package size is allowed only when both
-                # package counts are zero.
-                if not size:
-                    if storage_packages > 0 or shop_packages > 0:
-                        raise ValueError(
-                            "Enter a package size for every row "
-                            "with opening stock."
-                        )
-
+                # Ignore a completely empty optional row.
+                if not package_name and not size and not storage_count and not shop_count:
                     continue
 
+                if not package_name or not size:
+                    raise ValueError(
+                        "Each purchase packaging option needs a name and size."
+                    )
+
                 package_size = float(size)
+                storage_packages_float = float(storage_count or 0)
+                shop_packages_float = float(shop_count or 0)
 
                 if (
                     not math.isfinite(package_size)
                     or package_size <= 0
+                    or not math.isfinite(storage_packages_float)
+                    or not math.isfinite(shop_packages_float)
+                    or storage_packages_float < 0
+                    or shop_packages_float < 0
+                ):
+                    raise ValueError("Enter valid package sizes and package counts.")
+
+                if (
+                    not storage_packages_float.is_integer()
+                    or not shop_packages_float.is_integer()
                 ):
                     raise ValueError(
-                        "Purchase package sizes must be greater than zero."
+                        "Opening package counts must be whole numbers."
                     )
 
-                # Check for duplicate package sizes.
-                if any(
-                    math.isclose(
-                        package_size,
-                        existing_size,
-                        rel_tol=1e-9,
-                        abs_tol=1e-9
-                    )
-                    for existing_size in used_package_sizes
-                ):
+                storage_packages = int(storage_packages_float)
+                shop_packages = int(shop_packages_float)
+
+                package_name_key = package_name.lower()
+
+                if package_name_key in used_package_names:
                     raise ValueError(
-                        "Each purchase package size should only "
-                        "be entered once."
+                        "Purchase packaging names must be unique for this product."
                     )
 
-                used_package_sizes.append(package_size)
+                used_package_names.add(package_name_key)
 
                 purchase_packaging.append({
+                    "package_name": package_name,
                     "package_size": package_size,
                     "storage_packages": storage_packages,
                     "shop_packages": shop_packages
                 })
 
-            # Calculate opening stock automatically.
+            # ---------------------------------
+            # 4. CALCULATE OPENING STOCK
+            # ---------------------------------
+
             storage_quantity = math.fsum(
-                package["package_size"] * package["storage_packages"]
-                for package in purchase_packaging
+                item["package_size"] * item["storage_packages"]
+                for item in purchase_packaging
             )
 
             shop_quantity = math.fsum(
-                package["package_size"] * package["shop_packages"]
-                for package in purchase_packaging
+                item["package_size"] * item["shop_packages"]
+                for item in purchase_packaging
             )
-
-            if (
-                not math.isfinite(storage_quantity)
-                or not math.isfinite(shop_quantity)
-            ):
-                raise ValueError(
-                    "The calculated opening stock is too large."
-                )
-
-            # ---------------------------------
-            # SAVE PRODUCT AND ITS OPTIONS
-            # ---------------------------------
 
             total_quantity = storage_quantity + shop_quantity
 
-            new_product = Product(
+            # ---------------------------------
+            # 5. CREATE PRODUCT
+            # ---------------------------------
+
+            product = Product(
                 name=name,
                 category=category,
+                supplier=supplier,
                 product_type=product_type,
                 stock_unit=stock_unit,
                 selling_unit=selling_unit,
@@ -2338,127 +2414,93 @@ def add_product():
                 storage_quantity=storage_quantity,
                 shop_quantity=shop_quantity,
                 low_stock_level=low_stock_level,
-                supplier=supplier or None,
                 shop_id=current_user.shop_id
             )
 
-            db.session.add(new_product)
+            db.session.add(product)
             db.session.flush()
 
             # ---------------------------------
-            # SAVE SELLING MEASUREMENTS
+            # 6. SAVE SELLING OPTIONS
             # ---------------------------------
 
             for option in selling_options:
-
-                db.session.add(
-                    ProductSellingOption(
-                        product_id=new_product.id,
-                        unit_label=option["unit_label"],
-                        stock_quantity=option["stock_quantity"],
-                        selling_price=option["selling_price"],
-                        is_active=True
-                    )
+                selling_option = ProductSellingOption(
+                    product_id=product.id,
+                    unit_label=option["label"],
+                    stock_quantity=option["quantity"],
+                    selling_price=option["price"],
+                    is_active=True
                 )
 
+                db.session.add(selling_option)
+
             # ---------------------------------
-            # SAVE PURCHASE PACKAGING
+            # 7. SAVE PACKAGING AND PACKAGE STOCK
             # ---------------------------------
 
-            for package in purchase_packaging:
+            for item in purchase_packaging:
 
-                package_size = package["package_size"]
-                storage_packages = package["storage_packages"]
-                shop_packages = package["shop_packages"]
-
-                if (
-                    product_type == "feed"
-                    and math.isclose(
-                        package_size,
-                        bag_size,
-                        rel_tol=1e-9,
-                        abs_tol=1e-9
-                    )
-                ):
-                    package_name = f"{package_size:g} kg Bag"
-
-                elif (
-                    product_type == "liquid"
-                    and math.isclose(
-                        package_size,
-                        can_size,
-                        rel_tol=1e-9,
-                        abs_tol=1e-9
-                    )
-                ):
-                    package_name = f"{package_size:g} Litre Can"
-
-                else:
-                    package_name = f"{package_size:g} {stock_unit}"
-
-                # Save package configuration and counts.
-                db.session.add(
-                    ProductPackaging(
-                        product_id=new_product.id,
-                        package_name=package_name,
-                        package_size=package_size,
-                        storage_packages=storage_packages,
-                        shop_packages=shop_packages,
-                        is_active=True
-                    )
+                packaging = ProductPackaging(
+                    product_id=product.id,
+                    package_name=item["package_name"],
+                    package_size=item["package_size"],
+                    storage_packages=item["storage_packages"],
+                    shop_packages=item["shop_packages"],
+                    is_active=True
                 )
 
-                # Save Storage physical package count.
+                db.session.add(packaging)
+                db.session.flush()
+
+                # Storage package balance.
                 db.session.add(
                     ProductContainerStock(
-                        product_id=new_product.id,
-                        container_name=package_name,
-                        container_size=package_size,
+                        product_id=product.id,
+                        packaging_id=packaging.id,
+                        container_name=packaging.package_name,
+                        container_size=packaging.package_size,
                         location="storage",
-                        quantity=storage_packages
+                        quantity=item["storage_packages"]
                     )
                 )
 
-                # Save Shop physical package count.
+                # Shop package balance.
                 db.session.add(
                     ProductContainerStock(
-                        product_id=new_product.id,
-                        container_name=package_name,
-                        container_size=package_size,
+                        product_id=product.id,
+                        packaging_id=packaging.id,
+                        container_name=packaging.package_name,
+                        container_size=packaging.package_size,
                         location="shop",
-                        quantity=shop_packages
+                        quantity=item["shop_packages"]
                     )
                 )
+
+            # ---------------------------------
+            # 8. SAVE EVERYTHING
+            # ---------------------------------
 
             db.session.commit()
 
-        except (ValueError, TypeError) as error:
-            db.session.rollback()
-
-            flash(str(error), "error")
-            return render_template("add_product.html")
-
-        except Exception:
-            db.session.rollback()
-
-            app.logger.exception(
-                "Failed to save product and its options."
-            )
-
             flash(
-                "Unable to save the product. Please try again.",
-                "error"
+                "Product added successfully with its packaging and opening stock.",
+                "success"
             )
 
-            return render_template("add_product.html")
+            return redirect(url_for("products"))
 
-        flash(
-            "Product, opening stock, selling measurements and "
-            "purchase packaging saved successfully!",
-            "success"
-        )
+        except ValueError as e:
+            db.session.rollback()
+            flash(str(e), "danger")
 
-        return redirect(url_for("products"))
+        except Exception as e:
+            db.session.rollback()
+            app.logger.exception("Error adding product")
+            flash(
+                "An unexpected error occurred while adding the product.",
+                "danger"
+            )
 
     return render_template("add_product.html")
 
@@ -2765,6 +2807,10 @@ def edit_product(product_id):
                 "existing_packaging_id[]"
             )
 
+            existing_names = request.form.getlist(
+                "existing_package_name[]"
+            )
+
             existing_sizes = request.form.getlist(
                 "existing_package_size[]"
             )
@@ -2773,7 +2819,11 @@ def edit_product(product_id):
                 request.form.getlist("active_packaging_ids[]")
             )
 
-            if len(existing_ids) != len(existing_sizes):
+            if not (
+                len(existing_ids)
+                == len(existing_names)
+                == len(existing_sizes)
+            ):
                 raise ValueError(
                     "Please check the existing packaging options."
                 )
@@ -2790,26 +2840,35 @@ def edit_product(product_id):
 
             if set(existing_ids) != set(product_packaging.keys()):
                 raise ValueError(
-                    "The packaging list has changed. Refresh the page "
-                    "and try again."
+                    "The packaging list has changed. Refresh the page."
                 )
 
-            if not active_packaging_ids.issubset(
-                set(existing_ids)
-            ):
-                raise ValueError(
-                    "Invalid packaging selection."
-                )
+            if not active_packaging_ids.issubset(set(existing_ids)):
+                raise ValueError("Invalid packaging selection.")
 
             packaging_updates = []
+            active_package_names = set()
 
-            for package_id, package_size in zip(
+            for package_id, package_name, package_size in zip(
                 existing_ids,
+                existing_names,
                 existing_sizes
             ):
 
                 package = product_packaging[package_id]
+
+                package_name = package_name.strip()
                 package_size = float(package_size)
+
+                if not package_name:
+                    raise ValueError(
+                        "Purchase packaging names cannot be empty."
+                    )
+
+                if len(package_name) > 100:
+                    raise ValueError(
+                        "Packaging names cannot exceed 100 characters."
+                    )
 
                 if (
                     not math.isfinite(package_size)
@@ -2819,14 +2878,12 @@ def edit_product(product_id):
                         "Package sizes must be greater than zero."
                     )
 
-                has_packaging_stock = (
-                    package.storage_packages > 0
-                    or package.shop_packages > 0
-                )
+                is_active = package_id in active_packaging_ids
 
+                # Match stock records using the exact packaging ID.
                 container_records = ProductContainerStock.query.filter_by(
                     product_id=product.id,
-                    container_size=package.package_size
+                    packaging_id=package.id
                 ).all()
 
                 has_container_stock = any(
@@ -2834,43 +2891,102 @@ def edit_product(product_id):
                     for record in container_records
                 )
 
-                if (
-                    has_packaging_stock or has_container_stock
-                ) and not math.isclose(
-                    package.package_size,
-                    package_size,
-                    rel_tol=1e-9,
-                    abs_tol=1e-9
+                has_packaging_stock = (
+                    package.storage_packages > 0
+                    or package.shop_packages > 0
+                )
+
+                # Protect records already used in purchase orders
+                # or stock movements.
+                has_purchase_history = (
+                    hasattr(PurchaseOrderItem, "packaging_id")
+                    and PurchaseOrderItem.query.filter_by(
+                        packaging_id=package.id
+                    ).first() is not None
+                )
+
+                has_movement_history = (
+                    hasattr(StockMovement, "packaging_id")
+                    and StockMovement.query.filter_by(
+                        packaging_id=package.id
+                    ).first() is not None
+                )
+
+                identity_changed = (
+                    package_name.casefold()
+                    != package.package_name.casefold()
+                    or not math.isclose(
+                        package_size,
+                        package.package_size,
+                        rel_tol=1e-9,
+                        abs_tol=1e-9
+                    )
+                )
+
+                if identity_changed and (
+                    has_packaging_stock
+                    or has_container_stock
+                    or has_purchase_history
+                    or has_movement_history
                 ):
                     raise ValueError(
-                        f"Cannot change the size of "
-                        f"'{package.package_size:g} {product.stock_unit}' "
-                        "because stock is recorded against that size. "
-                        "Deactivate it and add a new package size instead."
+                        f"'{package.package_name}' has stock or historical "
+                        "records linked to it. Its name and size cannot be "
+                        "changed. Deactivate it and add a new packaging option."
                     )
+
+                if is_active:
+                    normalized_name = package_name.casefold()
+
+                    if normalized_name in active_package_names:
+                        raise ValueError(
+                            "Active packaging names must be unique."
+                        )
+
+                    active_package_names.add(normalized_name)
 
                 packaging_updates.append({
                     "package": package,
+                    "name": package_name,
                     "size": package_size,
-                    "active": package_id in active_packaging_ids
+                    "active": is_active,
+                    "container_records": container_records
                 })
 
             # =========================================
             # NEW PURCHASE PACKAGING
             # =========================================
 
+            new_package_names = request.form.getlist(
+                "purchase_package_name[]"
+            )
+
             new_package_sizes = request.form.getlist(
                 "purchase_package_size[]"
             )
 
+            if len(new_package_names) != len(new_package_sizes):
+                raise ValueError(
+                    "Please check the new packaging options."
+                )
+
             new_packaging = []
 
-            for package_size in new_package_sizes:
+            for package_name, package_size in zip(
+                new_package_names,
+                new_package_sizes
+            ):
 
+                package_name = package_name.strip()
                 package_size = package_size.strip()
 
-                if not package_size:
+                if not package_name and not package_size:
                     continue
+
+                if not package_name or not package_size:
+                    raise ValueError(
+                        "Every new packaging option needs a name and size."
+                    )
 
                 size = float(package_size)
 
@@ -2879,7 +2995,22 @@ def edit_product(product_id):
                         "New package sizes must be greater than zero."
                     )
 
+                if len(package_name) > 100:
+                    raise ValueError(
+                        "Packaging names cannot exceed 100 characters."
+                    )
+
+                normalized_name = package_name.casefold()
+
+                if normalized_name in active_package_names:
+                    raise ValueError(
+                        "Each active packaging option must have a unique name."
+                    )
+
+                active_package_names.add(normalized_name)
+
                 new_packaging.append({
+                    "package_name": package_name,
                     "package_size": size
                 })
 
@@ -2939,15 +3070,46 @@ def edit_product(product_id):
             for item in packaging_updates:
 
                 package = item["package"]
+
+                package.package_name = item["name"]
                 package.package_size = item["size"]
-
-                # Generate the internal name automatically.
-                package.package_name = (
-                    f"{item['size']:g} {product.stock_unit}"
-                )
-
                 package.is_active = item["active"]
 
+                # Keep the exact linked container records updated.
+                for record in item["container_records"]:
+                    record.container_name = item["name"]
+                    record.container_size = item["size"]
+
+                # Create missing location records without changing
+                # any existing package balances.
+                existing_locations = {
+                    record.location
+                    for record in item["container_records"]
+                }
+
+                if "storage" not in existing_locations:
+                    db.session.add(
+                        ProductContainerStock(
+                            product_id=product.id,
+                            packaging_id=package.id,
+                            container_name=item["name"],
+                            container_size=item["size"],
+                            location="storage",
+                            quantity=int(package.storage_packages)
+                        )
+                    )
+
+                if "shop" not in existing_locations:
+                    db.session.add(
+                        ProductContainerStock(
+                            product_id=product.id,
+                            packaging_id=package.id,
+                            container_name=item["name"],
+                            container_size=item["size"],
+                            location="shop",
+                            quantity=int(package.shop_packages)
+                        )
+                    )
 
             # =========================================
             # ADD NEW PURCHASE PACKAGING
@@ -2955,16 +3117,38 @@ def edit_product(product_id):
 
             for item in new_packaging:
 
-                size = item["package_size"]
+                packaging = ProductPackaging(
+                    product_id=product.id,
+                    package_name=item["package_name"],
+                    package_size=item["package_size"],
+                    storage_packages=0,
+                    shop_packages=0,
+                    is_active=True
+                )
+
+                db.session.add(packaging)
+                db.session.flush()
+
+                # Create exact package identity records for both locations.
+                db.session.add(
+                    ProductContainerStock(
+                        product_id=product.id,
+                        packaging_id=packaging.id,
+                        container_name=packaging.package_name,
+                        container_size=packaging.package_size,
+                        location="storage",
+                        quantity=0
+                    )
+                )
 
                 db.session.add(
-                    ProductPackaging(
+                    ProductContainerStock(
                         product_id=product.id,
-                        package_name=f"{size:g} {product.stock_unit}",
-                        package_size=size,
-                        storage_packages=0.0,
-                        shop_packages=0.0,
-                        is_active=True
+                        packaging_id=packaging.id,
+                        container_name=packaging.package_name,
+                        container_size=packaging.package_size,
+                        location="shop",
+                        quantity=0
                     )
                 )
 
@@ -4994,10 +5178,10 @@ def receive_purchase(purchase_id):
                 (product.product_type or "").strip().lower()
             )
 
-            is_feed = "feed" in product_type
-            is_liquid = "liquid" in product_type
-            is_feed_or_liquid = is_feed or is_liquid
-            is_general = not is_feed_or_liquid
+            is_feed_or_liquid = (
+                "feed" in product_type
+                or "liquid" in product_type
+            )
 
             current_received = float(
                 item.quantity_received or 0
@@ -5008,16 +5192,25 @@ def receive_purchase(purchase_id):
                 float(item.quantity_ordered or 0) - current_received
             )
 
+            package_size = float(item.package_size or 0)
+
+            # New purchase orders use packaging for ALL products.
+            # Older feed/liquid orders may have package size
+            # without a packaging ID.
+            uses_packages = (
+                bool(item.packaging_id)
+                or (is_feed_or_liquid and package_size > 0)
+            )
+
             package_count = 0
             quantity_received = 0.0
+            packaging = None
 
             # ---------------------------------
-            # FEEDS AND LIQUIDS
+            # PACKAGED PRODUCTS
             # ---------------------------------
 
-            if is_feed_or_liquid:
-
-                package_size = float(item.package_size or 0)
+            if uses_packages:
 
                 if package_size <= 0:
                     return (
@@ -5025,6 +5218,21 @@ def receive_purchase(purchase_id):
                         f"{product.name}. Check the purchase order.",
                         400
                     )
+
+                # Verify the exact packaging belongs to this product.
+                if item.packaging_id:
+
+                    packaging = ProductPackaging.query.filter_by(
+                        id=item.packaging_id,
+                        product_id=product.id
+                    ).first()
+
+                    if not packaging:
+                        return (
+                            f"The selected packaging for "
+                            f"{product.name} could not be found.",
+                            400
+                        )
 
                 package_value = request.form.get(
                     f"packages_received_{item.id}",
@@ -5045,7 +5253,7 @@ def receive_purchase(purchase_id):
                     or not package_count_value.is_integer()
                 ):
                     return (
-                        f"Enter a whole number of bags or jerricans "
+                        f"Enter a whole number of packages "
                         f"for {product.name}.",
                         400
                     )
@@ -5065,7 +5273,8 @@ def receive_purchase(purchase_id):
 
                 if packages_ordered > 0:
 
-                    packages_remaining = (
+                    packages_remaining = max(
+                        0,
                         packages_ordered - packages_already_received
                     )
 
@@ -5095,7 +5304,7 @@ def receive_purchase(purchase_id):
                 )
 
             # ---------------------------------
-            # GENERAL MERCHANDISE
+            # LEGACY UNPACKAGED GENERAL GOODS
             # ---------------------------------
 
             else:
@@ -5124,8 +5333,8 @@ def receive_purchase(purchase_id):
 
                 if not quantity_received.is_integer():
                     return (
-                        f"Enter a whole number of individual pieces "
-                        f"for {product.name}.",
+                        f"Enter a whole number of "
+                        f"{product.stock_unit} for {product.name}.",
                         400
                     )
 
@@ -5140,10 +5349,9 @@ def receive_purchase(purchase_id):
                         400
                     )
 
-                # One physical piece represents one stock unit.
                 package_count = int(quantity_received)
                 container_size = 1.0
-                container_name = "Pieces"
+                container_name = product.stock_unit.capitalize()
 
             # ---------------------------------
             # ACTUAL BUYING PRICE
@@ -5175,6 +5383,23 @@ def receive_purchase(purchase_id):
                     400
                 )
 
+            # ---------------------------------
+            # CONVERT PACKAGE PRICE TO UNIT COST
+            # ---------------------------------
+
+            if uses_packages:
+                if package_size <= 0:
+                    return (
+                        f"Invalid package size for {product.name}.",
+                        400
+                    )
+
+                unit_buying_price = (
+                    actual_buying_price / package_size
+                )
+            else:
+                unit_buying_price = actual_buying_price
+
             received_items.append({
                 "item": item,
                 "quantity": quantity_received,
@@ -5182,7 +5407,9 @@ def receive_purchase(purchase_id):
                 "container_size": container_size,
                 "container_name": container_name,
                 "buying_price": actual_buying_price,
-                "is_feed_or_liquid": is_feed_or_liquid
+                "unit_buying_price": unit_buying_price,
+                "uses_packages": uses_packages,
+                "packaging": packaging
             })
 
         if not received_items:
@@ -5257,7 +5484,10 @@ def receive_purchase(purchase_id):
                 container_name = received["container_name"]
 
                 actual_buying_price = received["buying_price"]
-                is_feed_or_liquid = received["is_feed_or_liquid"]
+                unit_buying_price = received["unit_buying_price"]
+
+                uses_packages = received["uses_packages"]
+                packaging = received["packaging"]
 
                 # ---------------------------------
                 # EXISTING STOCK VALUES
@@ -5300,7 +5530,7 @@ def receive_purchase(purchase_id):
                     total_stock_value = (
                         existing_quantity * existing_buying_price
                     ) + (
-                        quantity_received * actual_buying_price
+                        quantity_received * unit_buying_price
                     )
 
                     new_average_buying_price = (
@@ -5308,19 +5538,19 @@ def receive_purchase(purchase_id):
                     )
 
                 else:
-                    new_average_buying_price = actual_buying_price
+                    new_average_buying_price = unit_buying_price
 
                 # ---------------------------------
                 # DELIVERY ITEM
                 # ---------------------------------
 
                 total_price = (
-                    quantity_received * actual_buying_price
+                    quantity_received * unit_buying_price
                 )
 
                 delivery_item = StockDeliveryItem(
                     quantity_received=quantity_received,
-                    buying_price=actual_buying_price,
+                    buying_price=unit_buying_price,
                     total_price=total_price,
                     delivery_id=delivery.id,
                     product_id=product.id,
@@ -5330,11 +5560,12 @@ def receive_purchase(purchase_id):
                 db.session.add(delivery_item)
 
                 # ---------------------------------
-                # UPDATE PHYSICAL COUNTS IN STORAGE
+                # UPDATE PHYSICAL PACKAGE COUNTS
                 # ---------------------------------
 
                 container_stock = ProductContainerStock.query.filter_by(
                     product_id=product.id,
+                    packaging_id=item.packaging_id,
                     container_size=container_size,
                     location="storage"
                 ).first()
@@ -5343,6 +5574,7 @@ def receive_purchase(purchase_id):
 
                     container_stock = ProductContainerStock(
                         product_id=product.id,
+                        packaging_id=item.packaging_id,
                         container_name=container_name,
                         container_size=container_size,
                         location="storage",
@@ -5350,24 +5582,22 @@ def receive_purchase(purchase_id):
                     )
 
                     db.session.add(container_stock)
-                # Update ProductContainerStock
+
                 container_stock.quantity = (
                     int(container_stock.quantity or 0)
                     + package_count
                 )
 
-                # Synchronize ProductPackaging package counts
-                if item.packaging_id:
-                    packaging = ProductPackaging.query.filter_by(
-                        id=item.packaging_id,
-                        product_id=product.id
-                    ).first()
+                # ---------------------------------
+                # UPDATE PRODUCT PACKAGING BALANCE
+                # ---------------------------------
 
-                    if packaging:
-                        packaging.storage_packages = (
-                            float(packaging.storage_packages or 0)
-                            + package_count
-                        )
+                if packaging:
+
+                    packaging.storage_packages = (
+                        float(packaging.storage_packages or 0)
+                        + package_count
+                    )
 
                 # ---------------------------------
                 # UPDATE PRODUCT STOCK
@@ -5389,7 +5619,6 @@ def receive_purchase(purchase_id):
                     movement_type="Stock In",
                     quantity=quantity_received,
 
-                    # Track Storage balance, not total product stock.
                     previous_quantity=existing_storage,
                     new_quantity=new_storage,
 
@@ -5416,22 +5645,34 @@ def receive_purchase(purchase_id):
 
                 db.session.add(stock_movement)
 
-                # ---------------------------------
-                # UPDATE PURCHASE ORDER ITEM
-                # ---------------------------------
+                          # ---------------------------------
+            # UPDATE PURCHASE ORDER ITEM
+            # ---------------------------------
 
-                item.quantity_received = (
-                    float(item.quantity_received or 0)
-                    + quantity_received
+            item.quantity_received = (
+                float(item.quantity_received or 0)
+                + quantity_received
+            )
+
+            if uses_packages:
+
+                item.packages_received = (
+                    float(item.packages_received or 0)
+                    + package_count
                 )
 
-                if is_feed_or_liquid:
-                    item.packages_received = (
-                        float(item.packages_received or 0)
-                        + package_count
-                    )
+                # Store the actual price of one complete package.
+                item.package_buying_price = actual_buying_price
 
-                delivery_total += total_price
+                # Store the calculated cost per stock unit.
+                item.buying_price = unit_buying_price
+
+            else:
+
+                # Legacy unpackaged products use unit pricing.
+                item.buying_price = unit_buying_price
+
+            delivery_total += total_price
 
             # ---------------------------------
             # UPDATE DELIVERY TOTAL

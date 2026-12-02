@@ -20,8 +20,7 @@
         </div>
 
         <div class="stock-ops-header-icon">📦</div>
-    </div>
-
+    </div>   
 {% if products %}
 <!-- STOCK OVERVIEW -->
 <section class="ops-panel stock-overview-panel">
@@ -143,6 +142,9 @@
             id="physicalCountForm"
             class="ops-form"
         >
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
 
             <div class="ops-form-grid">
 
@@ -233,6 +235,9 @@
             id="transferForm"
             class="ops-form"
         >
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
 
             <div class="ops-form-grid">
 

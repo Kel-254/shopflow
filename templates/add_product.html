@@ -181,61 +181,59 @@ Lena MiniMart | Add Product
             <h3>Purchase Packaging Sizes</h3>
 
             <p class="form-help">
-                Enter the quantities in which suppliers deliver this product.
-                Package names will be generated automatically.
+                Add custom package names and sizes.
             </p>
 
             <div id="purchasePackagingContainer">
-
                 <div class="purchase-packaging-row">
+
+                    <div class="form-group">
+                        <label>Package Name</label>
+                        <input type="text"
+                               name="purchase_package_name[]"
+                               class="purchase-package-name"
+                               placeholder="e.g. 50kg bag, 10L jerrican">
+                    </div>
 
                     <div class="form-group">
                         <label>
                             Package Size (<span class="purchase-package-unit">piece</span>)
                         </label>
 
-                        <input
-                            type="number"
-                            name="purchase_package_size[]"
-                            class="purchase-package-size"
-                            min="0.000001"
-                            step="0.000001"
-                            placeholder="e.g. 50"
-                        >
+                        <input type="number"
+                               name="purchase_package_size[]"
+                               class="purchase-package-size"
+                               min="0.000001"
+                               step="0.001"
+                               placeholder="e.g. 50">
                     </div>
 
                     <div class="form-group">
                         <label>Packages in Storage</label>
 
-                        <input
-                            type="number"
-                            name="purchase_storage_packages[]"
-                            class="purchase-storage-packages"
-                            min="0"
-                            step="1"
-                            value="0"
-                        >
+                        <input type="number"
+                               name="purchase_storage_packages[]"
+                               class="purchase-storage-packages"
+                               min="0"
+                               step="1"
+                               value="0">
                     </div>
 
                     <div class="form-group">
                         <label>Packages in Shop</label>
 
-                        <input
-                            type="number"
-                            name="purchase_shop_packages[]"
-                            class="purchase-shop-packages"
-                            min="0"
-                            step="1"
-                            value="0"
-                        >
+                        <input type="number"
+                               name="purchase_shop_packages[]"
+                               class="purchase-shop-packages"
+                               min="0"
+                               step="1"
+                               value="0">
                     </div>
 
-                    <button
-                        type="button"
-                        class="remove-option-button"
-                        onclick="removePurchasePackaging(this)"
-                    >
-                       Remove
+                    <button type="button"
+                            class="remove-option-button"
+                            onclick="removePurchasePackaging(this)">
+                        Remove
                     </button>
 
                 </div>
@@ -561,19 +559,17 @@ document.addEventListener("DOMContentLoaded", function () {
     // ADD PURCHASE PACKAGING SIZE
     // =========================================
 
-    function addPurchasePackaging() {
+   function addPurchasePackaging() {
 
-        const firstRow =
-            packagingContainer.querySelector(
-                ".purchase-packaging-row"
-            );
+        const firstRow = packagingContainer.querySelector(
+            ".purchase-packaging-row"
+        );
 
-        if (!firstRow) {
-            return;
-        }
+        if (!firstRow) return;
 
         const newRow = firstRow.cloneNode(true);
 
+        newRow.querySelector(".purchase-package-name").value = "";
         newRow.querySelector(".purchase-package-size").value = "";
         newRow.querySelector(".purchase-storage-packages").value = "0";
         newRow.querySelector(".purchase-shop-packages").value = "0";
@@ -582,44 +578,33 @@ document.addEventListener("DOMContentLoaded", function () {
 
         updatePurchasePackagingUnit();
         updateOpeningStockQuantities();
-
-        updatePurchasePackagingUnit();
     }
+
     // =========================================
     // REMOVE PURCHASE PACKAGING SIZE
     // =========================================
-
     function removePurchasePackaging(button) {
 
-        const rows =
-            packagingContainer.querySelectorAll(
-                ".purchase-packaging-row"
-            );
+        const rows = packagingContainer.querySelectorAll(
+            ".purchase-packaging-row"
+        );
 
         if (rows.length === 1) {
 
-            rows[0].querySelector(
-                ".purchase-package-size"
-            ).value = "";
+            rows[0].querySelector(".purchase-package-name").value = "";
+            rows[0].querySelector(".purchase-package-size").value = "";
 
-            rows[0].querySelector(
-                ".purchase-storage-packages"
-            ).value = "0";
-
-            rows[0].querySelector(
-                ".purchase-shop-packages"
-            ).value = "0";
+            rows[0].querySelector(".purchase-storage-packages").value = "0";
+            rows[0].querySelector(".purchase-shop-packages").value = "0";
 
             updateOpeningStockQuantities();
-
             return;
         }
 
         button.closest(".purchase-packaging-row").remove();
 
         updateOpeningStockQuantities();
-     }
-
+    }
 
     // Make the function available to the HTML button.
     window.removePurchasePackaging = removePurchasePackaging;
@@ -713,55 +698,50 @@ document.addEventListener("DOMContentLoaded", function () {
             usedLabels.add(label);
         }
 
+        // Validate purchase packaging options.
 
-        // Validate purchase packaging sizes.
-
-        const packagingSizes = [
-            ...document.querySelectorAll(
-                'input[name="purchase_package_size[]"]'
-            )
+        const packagingRows = [
+            ...packagingContainer.querySelectorAll(".purchase-packaging-row")
         ];
 
-        const usedSizes = new Set();
+        const usedPackageNames = new Set();
 
-        for (const input of packagingSizes) {
+        for (const row of packagingRows) {
 
-            const value = input.value.trim();
+            const name = row.querySelector(".purchase-package-name").value.trim().toLowerCase();
+            const sizeValue = row.querySelector(".purchase-package-size").value.trim();
 
-            // Packaging sizes are optional.
-            if (!value) {
+            const storage = Number(row.querySelector(".purchase-storage-packages").value || 0);
+            const shop = Number(row.querySelector(".purchase-shop-packages").value || 0);
+
+            if (!name && !sizeValue && storage === 0 && shop === 0) {
                 continue;
             }
 
-            const size = Number(value);
+            const size = Number(sizeValue);
 
-            if (!Number.isFinite(size) || size <= 0) {
-
+            if (!name || !sizeValue || !Number.isFinite(size) || size <= 0) {
                 event.preventDefault();
-
-                alert(
-                    "Purchase package sizes must be greater than zero."
-                );
-
+                alert("Enter a package name and valid size.");
                 return;
             }
 
-            if (usedSizes.has(size)) {
-
+            if (!Number.isInteger(storage) || !Number.isInteger(shop) || storage < 0 || shop < 0) {
                 event.preventDefault();
-
-                alert(
-                    "Each purchase package size should only be entered once."
-                );
-
+                alert("Package counts must be whole, non-negative numbers.");
                 return;
             }
 
-            usedSizes.add(size);
+            if (usedPackageNames.has(name)) {
+                event.preventDefault();
+                alert("Package names must be unique.");
+                return;
+            }
+
+            usedPackageNames.add(name);
         }
 
     });
-
 
     // =========================================
     // INITIALIZE

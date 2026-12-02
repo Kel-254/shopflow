@@ -229,8 +229,8 @@ Lena MiniMart | Receive Stock
                 <h2>Stock Received</h2>
 
                 <p>
-                    Confirm the actual quantity delivered for each product.
-                    Quantities must be entered in the product's stock unit.
+                    Enter the actual quantity delivered. For packaged products,
+                    enter the number of whole packages received.
                 </p>
 
             </div>
@@ -258,10 +258,20 @@ Lena MiniMart | Receive Stock
 
                         {% set remaining = (item.quantity_ordered or 0) - (item.quantity_received or 0) %}
                         {% set product_type = (item.product.product_type or '')|lower %}
-                        {% set is_container_product = product_type in ['feed', 'liquid'] %}
                         {% set package_size = item.package_size or 0 %}
                         {% set packages_remaining = (item.packages_ordered or 0) - (item.packages_received or 0) %}
 
+                        {% set uses_packages = item.packaging_id or (product_type in ['feed', 'liquid'] and package_size > 0) %}
+
+                        {% if uses_packages %}
+                            {% set default_actual_price = (
+                               item.package_buying_price
+                               if item.package_buying_price is not none
+                               else ((item.buying_price or 0) * package_size)
+                            ) %}
+                        {% else %}
+                            {% set default_actual_price = item.buying_price or 0 %}
+                        {% endif %}
                         <tr>
 
                             <!-- PRODUCT DETAILS -->
@@ -273,7 +283,7 @@ Lena MiniMart | Receive Stock
                                     · {{ item.product.stock_unit }}
                                 </small>
 
-                                {% if is_container_product and package_size > 0 %}
+                                {% if uses_packages and package_size > 0 %}
                                     <br>
                                     <small>
                                         Package: {{ item.package_name or 'Package' }}
@@ -284,7 +294,7 @@ Lena MiniMart | Receive Stock
 
                             <!-- ORDERED -->
                             <td>
-                                {% if is_container_product %}
+                                {% if uses_packages %}
                                     {{ item.packages_ordered or 0 }} packages
                                     <br>
                                     <small>
@@ -299,7 +309,7 @@ Lena MiniMart | Receive Stock
 
                             <!-- ALREADY RECEIVED -->
                             <td>
-                                {% if is_container_product %}
+                                {% if uses_packages %}
                                     {{ item.packages_received or 0 }} packages
                                     <br>
                                     <small>
@@ -319,7 +329,7 @@ Lena MiniMart | Receive Stock
                                     {{ item.product.stock_unit }}
                                 </strong>
 
-                                {% if is_container_product %}
+                                {% if uses_packages %}
                                     <br>
                                     <small>
                                         {{ packages_remaining }} packages remaining
@@ -329,7 +339,7 @@ Lena MiniMart | Receive Stock
 
                             <!-- QUANTITY RECEIVED NOW -->
                             <td>
-                                {% if is_container_product %}
+                                {% if uses_packages %}
 
                                     <input
                                         type="number"
@@ -349,7 +359,7 @@ Lena MiniMart | Receive Stock
                                     >
 
                                     <small>
-                                        Enter whole bags or jerricans.
+                                        Enter whole packages (cartons, boxes, bales, bags, jerricans, etc.).
                                     </small>
 
                                     <div class="receiving-conversion">
@@ -391,12 +401,16 @@ Lena MiniMart | Receive Stock
                                     class="actual-buying-price"
                                     min="0"
                                     step="0.01"
-                                    value="{{ '%.2f'|format(item.buying_price or 0) }}"
+                                    value="{{ '%.2f'|format(default_actual_price) }}"
                                     required
                                 >
 
                                 <small>
-                                    KSh per {{ item.product.stock_unit }}
+                                    {% if uses_packages %}
+                                        Actual buying price per {{ item.package_name or 'package' }}
+                                    {% else %}
+                                        Actual buying price per {{ item.product.stock_unit }}
+                                    {% endif %}
                                 </small>
                             </td>
 
@@ -513,10 +527,19 @@ function calculateReceivingTotal() {
             quantity = parseFloat(quantityInput.value) || 0;
 
         }
-
         const price = parseFloat(priceInput.value) || 0;
 
-        total += quantity * price;
+        if (packageInput) {
+
+            const packages = parseFloat(packageInput.value) || 0;
+
+            total += packages * price;
+
+        } else {
+
+            total += quantity * price;
+
+        }
 
     });
 
